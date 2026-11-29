@@ -43,7 +43,7 @@ test("admin-only home and independent product routes", () => {
   has(files.detail, "ensurePreviewAdmin()", "<ProductDetail product={product} preview />");
 });
 test("the public launch gate remains independent of preview", () => {
-  has(files.proxy, "const UNDER_CONSTRUCTION = true", '"/vista-previa"');
+  has(files.proxy, "await publicOnline", '"/vista-previa"');
 });
 test("premium styling stays scoped and syntactically balanced", () => {
   assert.equal(braces(files.css), 0);

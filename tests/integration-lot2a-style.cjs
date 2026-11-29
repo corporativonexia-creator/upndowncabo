@@ -62,5 +62,5 @@ test("real photos are not affected by the green placeholder skin", () => {
 test("local release excludes candidate deploy override and retains launch gate", () => {
   assert.equal(fs.existsSync(path.resolve(__dirname, "..", "vercel.json")), false);
   const proxy = fromRoot("src/proxy.ts");
-  assert.match(proxy, /const UNDER_CONSTRUCTION = true/);
+  assert.match(proxy, /await publicOnline/);
 });
