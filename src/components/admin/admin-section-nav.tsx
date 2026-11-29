@@ -22,6 +22,7 @@ const groups = [
     { label: "Panel vendedor ↗", href: "/vendedor" },
   ] },
   { name: "Sitio y contenidos", items: [
+    { label: "Estado de la tienda", href: "/admin/estado-tienda" },
     { label: "Contenido", href: "/admin?section=contenido" },
     { label: "Tienda ↗", href: "/" },
   ] },

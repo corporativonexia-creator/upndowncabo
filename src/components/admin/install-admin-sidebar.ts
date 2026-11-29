@@ -66,7 +66,7 @@ export function installAdminSidebar(onAdminRoute?: (href: string) => void): void
       takeId("udSellerPortalLink"), hasSellerTab ? undefined : takeId("udAffiliatesLink"),
     ]),
     section("website", "Sitio y contenidos", [
-      takeId("udv2ContentTab"), takeId("udStoreLink"),
+      takeId("udv2ContentTab"), quickLink("Estado de la tienda", "/admin/estado-tienda"), takeId("udStoreLink"),
     ]),
   ];
 

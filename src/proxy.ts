@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
-// Temporary launch gate. Set false to reopen the storefront.
-const UNDER_CONSTRUCTION = true;
+import { publicOnline } from "@/lib/storefront/availability";
 
 function isOperationalRoute(pathname: string) {
   return ["/vista-previa", "/admin", "/admin-afiliados", "/login", "/unauthorized", "/pos", "/vendedor", "/api", "/_next", "/assets"]
@@ -17,13 +16,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (UNDER_CONSTRUCTION && !isOperationalRoute(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/proximamente";
-    // Preserve referral/search parameters for the temporary landing.
-    const response = NextResponse.redirect(url, 307);
-    response.headers.set("Cache-Control", "no-store");
-    return response;
+  if (!isOperationalRoute(pathname) && !(await publicOnline())) {
+    return new NextResponse(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda en mantenimiento · UP AND DOWN</title><body style="margin:0;background:#fafaf7;color:#123c33;font:18px system-ui;min-height:100vh;display:grid;place-items:center"><main style="max-width:36rem;padding:2rem"><b>UP AND DOWN · CABO GOLF SHOP</b><h1>Volvemos pronto.</h1><p>La tienda está en mantenimiento. Si necesitas ayuda, <a href="https://wa.me/526243554700">escríbenos por WhatsApp</a>.</p></main></body></html>`, {
+      status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "300" }
+    });
   }
 
   return updateSession(request);

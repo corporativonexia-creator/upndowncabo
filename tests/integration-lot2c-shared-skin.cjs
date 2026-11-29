@@ -85,6 +85,6 @@ test("price, stock, variants and cart enforcement remain in legacy runtime", () 
 });
 
 test("local release retains launch gate without candidate deployment suppression", () => {
-  assert.ok(read("src/proxy.ts").includes("const UNDER_CONSTRUCTION = true"));
+  assert.ok(read("src/proxy.ts").includes("await publicOnline"));
   assert.equal(fs.existsSync(path.join(ROOT, "vercel.json")), false);
 });
