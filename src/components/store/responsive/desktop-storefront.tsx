@@ -12,19 +12,29 @@ export function DesktopStorefront({ children }: { children: ReactNode }) {
         .uds-device-ux--desktop{margin:0!important;padding:0!important}
         .uds-device-ux--desktop .uds-announcement{display:none!important}
         .uds-device-ux--desktop #updown-store{margin:0!important;padding:0!important}
-        /* Category composition matches the portrait-mobile reference:
-           440px viewport - 32px shell margins - 10px gap = 199px per tile;
-           mobile tile height is 124px. Keep desktop columns, scale height. */
+        /* Uniform desktop category cards: every category occupies exactly one
+           cell, including the legacy double-width last tile. Keep existing
+           desktop proportions and leave the mobile/tablet rules untouched. */
         @media (min-width:1024px){
           .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid{
+            display:grid!important;
+            grid-template-columns:repeat(4,minmax(0,1fr))!important;
+            grid-auto-flow:row!important;
             grid-auto-rows:auto!important;
+            align-items:start!important;
           }
-          .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid > .uds-category-tile{
+          .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid > .uds-category-tile:nth-child(n){
             box-sizing:border-box!important;
+            grid-column:auto / span 1!important;
+            grid-row:auto / span 1!important;
             width:100%!important;
+            min-width:0!important;
+            max-width:100%!important;
             height:auto!important;
             min-height:0!important;
             max-height:none!important;
+            align-self:start!important;
+            justify-self:stretch!important;
             aspect-ratio:199 / 124!important;
           }
           .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid > .uds-category-tile img{
