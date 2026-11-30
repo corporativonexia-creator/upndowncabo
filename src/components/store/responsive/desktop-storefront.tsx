@@ -28,8 +28,10 @@ export function DesktopStorefront({ children }: { children: ReactNode }) {
             aspect-ratio:199 / 124!important;
           }
           .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid > .uds-category-tile img{
-            object-fit:cover!important;
+            /* Preserve the full artwork, including the logo at the upper edge. */
+            object-fit:contain!important;
             object-position:center!important;
+            background:#f5f6f7;
           }
           .uds-device-ux--desktop #updown-store.uds-ux-v3 #udsCategoryGrid > .uds-category-tile:hover img{
             transform:none!important;
