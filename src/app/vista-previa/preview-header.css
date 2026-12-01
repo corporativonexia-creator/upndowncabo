@@ -215,8 +215,11 @@
   padding: 0 !important;
   object-fit: cover !important;
 }
+/* Preserve original category artwork colors; no full-card tint. */
 #updown-store:is(.uds-preview,.uds-premium-white) #udsCategoryGrid .uds-category-tile::after {
-  background: linear-gradient(180deg, rgba(5,25,20,.06) 20%, rgba(5,25,20,.86) 100%) !important;
+  content: none !important;
+  display: none !important;
+  background: none !important;
 }
 #updown-store:is(.uds-preview,.uds-premium-white) #udsCategoryGrid .uds-category-tile-content {
   left: 18px !important;
@@ -224,13 +227,20 @@
   bottom: 19px !important;
 }
 #updown-store:is(.uds-preview,.uds-premium-white) #udsCategoryGrid .uds-category-tile strong {
-  color: #fff !important;
+  display: inline-block !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #143e35 !important;
   font: 800 clamp(17px, 1.32vw, 23px)/1.13 Inter, Arial, sans-serif !important;
   letter-spacing: -.02em !important;
-  text-shadow: 0 2px 12px rgba(0,0,0,.40) !important;
+  text-shadow: none !important;
 }
 #updown-store:is(.uds-preview,.uds-premium-white) #udsCategoryGrid .uds-category-tile small {
-  color: rgba(255,255,255,.86) !important;
+  color: #143e35 !important;
+  text-shadow: 0 0 3px #fff, 0 0 6px #fff;
 }
 #updown-store:is(.uds-preview,.uds-premium-white) #udsCategoryGrid .uds-category-tile:hover {
   transform: translateY(-3px) !important;
