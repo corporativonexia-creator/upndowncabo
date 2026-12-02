@@ -23,12 +23,14 @@
   let udsViewerPreviousBodyStyle=null;
   let currentLanguage=localStorage.getItem("upDownLanguage")||"es";
   let activeCollection="";
+  let catalogLiveVerified=false;
+  let pendingInitialBrand=new URLSearchParams(window.location.search).get("marca")||"";
   let cart=JSON.parse(localStorage.getItem("upDownCart")||"[]");
   const conditionLabels={new:"Nuevo",preowned:"Seminuevo",demo:"Demostración"};
   const conditionLabelsEn={new:"New",preowned:"Pre-owned",demo:"Demo"};
   const AFFILIATE_STORAGE_KEY="upDownAffiliateReferral",AFFILIATE_DURATION_DAYS=30;
   const PREVIEW_CATEGORY_GROUPS=Array.isArray(window.__UPDOWN_PREVIEW_CATEGORY_GROUPS__)?window.__UPDOWN_PREVIEW_CATEGORY_GROUPS__:null;
-  const CATALOG_CACHE_KEY=PREVIEW_CATEGORY_GROUPS?.length?"upDownCatalogCacheV4VariantsPreviewElectronics":"upDownCatalogCacheV4Variants";
+  const CATALOG_CACHE_KEY=PREVIEW_CATEGORY_GROUPS?.length?"upDownCatalogCacheV5LiveBrandsPreview":"upDownCatalogCacheV5LiveBrands";
   const PREVIEW_CATALOG=Boolean(PREVIEW_CATEGORY_GROUPS?.length);
   const SHARED_CATALOG=document.getElementById("updown-store")?.classList.contains("uds-premium-white");
   const CATALOG_VIEW_KEY=PREVIEW_CATALOG?"upDownPreviewCatalogView":"upDownPublicCatalogView";
@@ -1011,7 +1013,7 @@
     if(!catalogPresentation||catalogPresentation.advancedRestored)return;
     catalogPresentation.advancedRestored=true;
     const params=new URLSearchParams(window.location.search);
-    const fields={marca:"udsBrandFilter",mano:"udsHandFilter",flex:"udsFlexFilter",loft:"udsLoftFilter"};
+    const fields={mano:"udsHandFilter",flex:"udsFlexFilter",loft:"udsLoftFilter"};
     for(const [param,id] of Object.entries(fields)){
       const value=params.get(param);
       const select=el(id);
@@ -1043,7 +1045,7 @@
     set("q",el("udsSearch")?.value.trim()||"","");
     set("orden",el("udsSortFilter")?.value||"featured","featured");
     set("condicion",el("udsConditionFilter")?.value||"all","all");
-    set("marca",el("udsBrandFilter")?.value||"all","all");
+    if(catalogLiveVerified)set("marca",el("udsBrandFilter")?.value||"all","all");
     set("mano",el("udsHandFilter")?.value||"all","all");
     set("flex",el("udsFlexFilter")?.value||"all","all");
     set("loft",el("udsLoftFilter")?.value||"all","all");
@@ -1543,30 +1545,71 @@
       }
     }
   }
-  function normalizeBrand(value){return String(value||"").trim().replace(/\s+/g," ").toLocaleLowerCase("es-MX")}
-  function setBrandOptions(node,brands){
+  // Canonical keys for verified alternate spellings in products.
+  function normalizeBrand(value){
+    const key=String(value||"").trim().replace(/\s+/g," ").toLocaleLowerCase("es-MX");
+    return key==="taylor made"?"taylormade":key==="odissey"?"odyssey":key;
+  }
+  function availableBrandEntries(listings){
+    const labels=new Map();
+    for(const product of listings){
+      const label=String(product.brand||"").trim().replace(/\s+/g," ");
+      const key=normalizeBrand(label);
+      if(!key||key==="all")continue;
+      const display=key==="taylormade"?"TaylorMade":key==="odyssey"?"Odyssey":key==="ping"?"PING":label;
+      if(!labels.has(key))labels.set(key,display);
+    }
+    return [...labels.entries()].sort((a,b)=>a[1].localeCompare(b[1],currentLanguage,{sensitivity:"base"}));
+  }
+  // Use exactly the collection's predicate, ignoring only the brand itself.
+  function productsMatchingNonBrandFilters(){
+    const search=(el("udsSearch")?.value||"").trim().toLowerCase();
+    const condition=el("udsConditionFilter")?.value||"all";
+    const hand=el("udsHandFilter")?.value||"all";
+    const flex=el("udsFlexFilter")?.value||"all";
+    const loft=el("udsLoftFilter")?.value||"all";
+    return products.filter(p=>{
+      const specs=rawGolfSpecs(p);
+      const cat=activeCategory==="all"||p.categories?.slug===activeCategory;
+      const cond=condition==="all"||p.item_condition===condition;
+      const handOk=hand==="all"||normalizeHand(specs.hand)===hand;
+      const flexOk=flex==="all"||specs.flex===flex;
+      const loftOk=loft==="all"||specs.loft===loft;
+      const hay=[p.name,p.brand,p.model,p.short_description,p.categories?.name,...Object.values(p.specifications||{}).map(displaySpecValue)].filter(Boolean).join(" ").toLowerCase();
+      return cat&&cond&&handOk&&flexOk&&loftOk&&(!search||hay.includes(search));
+    });
+  }
+  function setBrandOptions(node,brands,selected){
     if(!node)return;
-    const current=normalizeBrand(node.value);
-    const label=currentLanguage==="en"?"Filter by brand · All":"Filtrar por marca · Todas";
+    const label=!catalogLiveVerified
+      ?(currentLanguage==="en"?"Checking brands…":"Verificando marcas…")
+      :(currentLanguage==="en"?"Filter by brand · All":"Filtrar por marca · Todas");
     node.innerHTML='<option value="all">'+escapeHtml(label)+'</option>'+brands.map(([key,name])=>'<option value="'+escapeHtml(key)+'">'+escapeHtml(name)+'</option>').join("");
-    node.value=brands.some(([key])=>key===current)?current:"all";
+    node.value=selected;
+    node.disabled=!catalogLiveVerified||!brands.length;
     node.setAttribute("aria-label",currentLanguage==="en"?"Filter by brand":"Filtrar por marca");
+    node.setAttribute("translate","no");
+  }
+  function refreshBrandOptions(base=productsMatchingNonBrandFilters(),restoreInitial=false){
+    const brands=catalogLiveVerified?availableBrandEntries(base):[];
+    let requested=normalizeBrand(el("udsBrandFilter")?.value||"all");
+    if(catalogLiveVerified&&restoreInitial&&pendingInitialBrand){
+      requested=normalizeBrand(pendingInitialBrand);
+      pendingInitialBrand="";
+    }
+    const selected=brands.some(([key])=>key===requested)?requested:"all";
+    for(const id of ["udsBrandFilter","udsCatalogBrand","udsCatalogBrandQuick"])setBrandOptions(el(id),brands,selected);
+    return selected;
   }
   function renderCommerceFilters(){
     const scoped=productsForActiveCategory();
-    const brandMap=new Map();
-    products.forEach(p=>{const label=String(p.brand||"").trim().replace(/\s+/g," ");const key=normalizeBrand(label);if(key&&!brandMap.has(key))brandMap.set(key,label)});
-    const brands=[...brandMap.entries()].sort((a,b)=>a[1].localeCompare(b[1],currentLanguage,{sensitivity:"base"}));
     const hands=[...new Set(scoped.map(p=>normalizeHand(rawGolfSpecs(p).hand)).filter(Boolean))].sort();
     const flexes=[...new Set(scoped.map(p=>rawGolfSpecs(p).flex).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     const lofts=[...new Set(scoped.map(p=>rawGolfSpecs(p).loft).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 
-    setBrandOptions(el("udsBrandFilter"),brands);
-    setBrandOptions(el("udsCatalogBrandQuick"),brands);
     setSelectOptions(el("udsHandFilter"),hands,currentLanguage==="en"?"Any hand":"Cualquier mano");
     setSelectOptions(el("udsFlexFilter"),flexes,currentLanguage==="en"?"Any flex":"Cualquier flexibilidad");
     setSelectOptions(el("udsLoftFilter"),lofts,currentLanguage==="en"?"Any loft":"Cualquier ángulo de la cara");
-    setBrandOptions(el("udsCatalogBrand"),brands);
     setSelectOptions(el("udsCatalogHand"),hands,currentLanguage==="en"?"Any hand":"Cualquier mano");
     setSelectOptions(el("udsCatalogFlex"),flexes,currentLanguage==="en"?"Any flex":"Cualquier flexibilidad");
     setSelectOptions(el("udsCatalogLoft"),lofts,currentLanguage==="en"?"Any loft":"Cualquier ángulo de la cara");
@@ -1574,6 +1617,7 @@
       el("udsCatalogCategory").innerHTML=`<option value="all">${currentLanguage==="en"?"All categories":"Todas las categorías"}</option>`+categories.map(c=>`<option value="${escapeHtml(c.slug)}">${escapeHtml(categoryLabel(c))}</option>`).join("");
     }
     updateFilterApplicability();
+    refreshBrandOptions();
     syncFilterUi();
   }
   function currentFilterCount(){
@@ -1641,24 +1685,10 @@
     applyFilters();
   }
   function applyFilters(){
-    const search=el("udsSearch").value.trim().toLowerCase();
-    const condition=el("udsConditionFilter").value;
-    const brand=el("udsBrandFilter")?.value||"all";
-    const hand=el("udsHandFilter")?.value||"all";
-    const flex=el("udsFlexFilter")?.value||"all";
-    const loft=el("udsLoftFilter")?.value||"all";
+    const base=productsMatchingNonBrandFilters();
+    const brand=refreshBrandOptions(base,true);
     const sort=el("udsSortFilter")?.value||"featured";
-    filteredProducts=products.filter(p=>{
-      const specs=rawGolfSpecs(p);
-      const cat=activeCategory==="all"||p.categories?.slug===activeCategory;
-      const cond=condition==="all"||p.item_condition===condition;
-      const brandOk=brand==="all"||normalizeBrand(p.brand)===normalizeBrand(brand);
-      const handOk=hand==="all"||normalizeHand(specs.hand)===hand;
-      const flexOk=flex==="all"||specs.flex===flex;
-      const loftOk=loft==="all"||specs.loft===loft;
-      const hay=[p.name,p.brand,p.model,p.short_description,p.categories?.name,...Object.values(p.specifications||{}).map(displaySpecValue)].filter(Boolean).join(" ").toLowerCase();
-      return cat&&cond&&brandOk&&handOk&&flexOk&&loftOk&&(!search||hay.includes(search));
-    });
+    filteredProducts=base.filter(p=>brand==="all"||normalizeBrand(p.brand)===brand);
     if(activeCollection==="newest")filteredProducts=[...filteredProducts].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     if(sort==="newest")filteredProducts=[...filteredProducts].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     if(sort==="price_asc")filteredProducts=[...filteredProducts].sort((a,b)=>storefrontPricing(a).price-storefrontPricing(b).price);
@@ -2182,7 +2212,7 @@
     return false;
   }
 
-  // Preview-only: retrieve every product in deterministic Supabase pages.
+  // Retrieve every live product in deterministic Supabase pages for both storefronts.
   // The UI then paginates the filtered results without loading thousands of DOM cards.
   async function fetchPreviewAllProducts(){
     const all=[];
@@ -2246,28 +2276,15 @@
     if(el("udsStatus")&&!restoredFromCache){el("udsStatus").className="uds-status";el("udsStatus").textContent=currentLanguage==="en"?"Checking catalog…":"Consultando catálogo…";}
     const [{data:cats,error:ce},{data:prods,error:pe},{data:activeCampaigns,error:campaignError}]=await Promise.all([
       db.from("categories").select("id,name,slug,image_url,sort_order").eq("is_active",true).order("sort_order",{ascending:true}).abortSignal(timeoutSignal()),
-      PREVIEW_CATALOG?fetchPreviewAllProducts():db.from("products").select(`id,category_id,sku,barcode,name,slug,brand,model,item_condition,short_description,description,short_description_en,description_en,specifications,currency,price,sale_price,stock,cover_image_url,featured,status,created_at,categories(name,slug),product_images(id,image_url,alt_text,sort_order,is_primary)`).eq("status","active").eq("online_visible",true).order("featured",{ascending:false}).order("created_at",{ascending:false}).abortSignal(timeoutSignal()),
+      fetchPreviewAllProducts(),
       db.rpc("pos22_public_active_promotions").abortSignal(timeoutSignal())
     ]);
     if(!parityIsCurrent())return;
     let variantRows=[],variantError=null;
     if(!pe&&prods?.length){
-      if(PREVIEW_CATALOG){
-        const visibleVariants=await fetchPreviewVisibleVariants(prods);
-        variantRows=visibleVariants.data||[];
-        variantError=visibleVariants.error;
-      }else{
-        // Preserve existing public-store behavior until the preview is approved.
-        for(let offset=0;offset<10000;offset+=500){
-          const result=await db.from("product_variants")
-            .select("id,product_id,title,sku,barcode,attributes,price,sale_price,stock,is_active")
-            .eq("is_active",true).order("id",{ascending:true}).range(offset,offset+499)
-            .abortSignal(timeoutSignal());
-          if(result.error){variantError=result.error;break;}
-          variantRows.push(...(result.data||[]));
-          if((result.data||[]).length<500)break;
-        }
-      }
+      const visibleVariants=await fetchPreviewVisibleVariants(prods);
+      variantRows=visibleVariants.data||[];
+      variantError=visibleVariants.error;
     }
     // Variant queries can also finish after a responsive remount.
     // Do not publish results, save cache or reconcile a stale cart.
@@ -2290,6 +2307,7 @@
     categories=cats||[];
     storefrontPromotions=Array.isArray(activeCampaigns)?activeCampaigns:[];
     products=applyStorefrontPromotions(expandPublicVariants(prods||[],variantRows),storefrontPromotions);
+    catalogLiveVerified=true;
     renderCatalogState();
     saveCatalogCache();
     revealCatalog();
@@ -2342,7 +2360,7 @@
   }
 
   function clearCommerceFilters(){
-    activeCategory="all";activeCollection="";
+    activeCategory="all";activeCollection="";pendingInitialBrand="";
     if(PREVIEW_CATALOG)previewSearchCommitted=false;
     ["udsCategorySelect","udsCategoryMobileFilter","udsConditionFilter","udsConditionMobileFilter","udsBrandFilter","udsHandFilter","udsFlexFilter","udsLoftFilter"].forEach(id=>{if(el(id))el(id).value="all"});
     if(el("udsSortFilter"))el("udsSortFilter").value="featured";
