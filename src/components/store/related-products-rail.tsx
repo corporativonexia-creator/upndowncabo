@@ -22,6 +22,8 @@ function price(amount: number, currency: string) {
 }
 const relatedLabels: Record<string, string> = {
   "Otra configuración": "Another configuration",
+  "Configuración similar": "Similar configuration",
+  "Precio similar": "Similar price",
   "Mismo modelo": "Same model",
   "Misma marca": "Same brand",
   "Misma categoría": "Same category",
