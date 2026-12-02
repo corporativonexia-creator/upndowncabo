@@ -3207,6 +3207,34 @@
     window.__UPDOWN_SERVICES__=rows.filter(row=>row.is_active).map(row=>({key:row.key,title_es:row.title_es,title_en:row.title_en,image_url:safeServiceImage(row.image_url)||null}));
     window.dispatchEvent(new Event('updown:services-ready'));
   }
+  // Align the beginning of a service, never the center of its expanded body.
+  // Long service catalogs must not push their header behind the sticky nav.
+  let serviceScrollFrame=0;
+  function scrollToServiceHeader(card){
+    cancelAnimationFrame(serviceScrollFrame);
+    serviceScrollFrame=requestAnimationFrame(()=>{
+      serviceScrollFrame=requestAnimationFrame(()=>{
+        if(!parityIsCurrent()||!card?.isConnected||!card.classList.contains("is-open"))return;
+        const headers=[...document.querySelectorAll("#updown-store .uds-header, .uds-native-mobile-header")];
+        const headerBottom=headers.reduce((bottom,header)=>{
+          const rect=header.getBoundingClientRect(), style=getComputedStyle(header);
+          if(rect.height<=0||style.display==="none"||style.visibility==="hidden"||!["fixed","sticky"].includes(style.position))return bottom;
+          return Math.max(bottom,rect.bottom);
+        },0);
+        const section=card.closest("#udsServices");
+        const first=section?.querySelector(".uds-services-grid > [data-service-card]");
+        const target=first===card?(section.querySelector(".uds-section-head")||card):card;
+        const top=Math.max(0,window.scrollY+target.getBoundingClientRect().top-headerBottom-18);
+        window.scrollTo({top,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      });
+    });
+  }
+  window.__UPDOWN_SCROLL_SERVICE_HEADER__=scrollToServiceHeader;
+  window.addEventListener("updown:storefront-dispose",()=>{
+    cancelAnimationFrame(serviceScrollFrame);
+    if(window.__UPDOWN_SCROLL_SERVICE_HEADER__===scrollToServiceHeader)delete window.__UPDOWN_SCROLL_SERVICE_HEADER__;
+  },{once:true});
+
   // Open the existing service node without recreating forms, CTAs or referral state.
   window.__UPDOWN_OPEN_SERVICE__=key=>{
     const card=serviceCards.get(key);
@@ -3217,7 +3245,7 @@
     card.classList.add('is-open');
     const trigger=card.querySelector('.uds-service-head');trigger?.setAttribute('aria-expanded','true');
     trigger?.focus({preventScroll:true});
-    card.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+    scrollToServiceHeader(card);
     return true;
   };
   function safeServiceImage(raw){try{const url=new URL(raw);return url.protocol==='https:'?url.href:''}catch{return ''}}
@@ -3239,7 +3267,7 @@
     document.querySelectorAll('#udsServices [data-service-card]').forEach(other=>{
       other.classList.remove('is-open');other.querySelector('.uds-service-head')?.setAttribute('aria-expanded','false');
     });
-    if(shouldOpen){card.classList.add('is-open');trigger.setAttribute('aria-expanded','true');setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'center'}),180)}
+    if(shouldOpen){card.classList.add('is-open');trigger.setAttribute('aria-expanded','true');scrollToServiceHeader(card)}
   });
 
 
@@ -3260,9 +3288,7 @@
       trigger.setAttribute("aria-expanded","true");
     }
 
-    window.setTimeout(()=>{
-      card.scrollIntoView({behavior:"smooth",block:"center"});
-    },80);
+    scrollToServiceHeader(card);
   });
 
   // Noticias: una sola tarjeta expandida a la vez.
@@ -3977,7 +4003,7 @@
     if(!card)return;
     const head=card.querySelector(".uds-service-head");
     if(!card.classList.contains("is-open"))head?.click();
-    setTimeout(()=>card.scrollIntoView({behavior:"smooth",block:"center"}),80);
+    window.__UPDOWN_SCROLL_SERVICE_HEADER__?.(card);
   }
 
   function makeBtn(className,label,html,onClick){
@@ -4203,7 +4229,7 @@
       const card=findService(regex);
       if(card){
         if(!card.classList.contains("is-open"))card.querySelector(".uds-service-head")?.click();
-        setTimeout(()=>card.scrollIntoView({behavior:"smooth",block:"center"}),60);
+        window.__UPDOWN_SCROLL_SERVICE_HEADER__?.(card);
         return;
       }
       el("udsServices")?.scrollIntoView({behavior:"smooth",block:"start"});
