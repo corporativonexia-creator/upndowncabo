@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreSearch } from "./responsive/store-search";
+import "./repair-service-catalog.css";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -211,6 +212,7 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
     }).catch(() => { /* The local bilingual catalog remains available. */ });
     let stopCoursePagination = () => {};
     let previewServicesScript: HTMLScriptElement | null = null;
+    let repairCatalogScript: HTMLScriptElement | null = null;
     let previewLocationScript: HTMLScriptElement | null = null;
     const script = document.createElement("script");
     script.src = previewMode ? "/updown-parity-runtime.js?v=preview-catalog-presentation-v11-20261117" : "/updown-parity-runtime.js?v=public-catalog-presentation-v11-20261117"; script.async = false; script.dataset.updownParity = "true";
@@ -228,6 +230,14 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
         previewServicesScript.onerror = () => console.error("UP AND DOWN: no se pudo cargar Servicios · Etapa 7.");
         document.body.appendChild(previewServicesScript);
       }
+      // Amplía únicamente el detalle de reparaciones con opciones de contacto.
+      // Se ejecuta también en la tienda pública y conserva el CTA administrable.
+      repairCatalogScript = document.createElement("script");
+      repairCatalogScript.src = "/updown-repair-catalog.js?v=taller-whatsapp-v1-20261201";
+      repairCatalogScript.dataset.updownRepairCatalog = "true";
+      repairCatalogScript.async = false;
+      repairCatalogScript.onerror = () => console.error("UP AND DOWN: no se pudo cargar el catálogo de reparaciones.");
+      document.body.appendChild(repairCatalogScript);
       if (previewMode) {
         previewLocationScript = document.createElement("script");
         previewLocationScript.src = "/updown-preview-location-stage8.js?v=location-stage8-v3-directions-20261108";
@@ -248,6 +258,7 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
       observer?.disconnect();
       stopCoursePagination();
       previewServicesScript?.remove();
+      repairCatalogScript?.remove();
       previewLocationScript?.remove();
       script.remove();
       script.onload = null;
