@@ -28,7 +28,7 @@
   const conditionLabelsEn={new:"New",preowned:"Pre-owned",demo:"Demo"};
   const AFFILIATE_STORAGE_KEY="upDownAffiliateReferral",AFFILIATE_DURATION_DAYS=30;
   const PREVIEW_CATEGORY_GROUPS=Array.isArray(window.__UPDOWN_PREVIEW_CATEGORY_GROUPS__)?window.__UPDOWN_PREVIEW_CATEGORY_GROUPS__:null;
-  const CATALOG_CACHE_KEY=PREVIEW_CATEGORY_GROUPS?.length?"upDownCatalogCacheV3VariantsPreviewWeb2NewArrivalsV1":"upDownCatalogCacheV3Variants";
+  const CATALOG_CACHE_KEY=PREVIEW_CATEGORY_GROUPS?.length?"upDownCatalogCacheV4VariantsPreviewElectronics":"upDownCatalogCacheV4Variants";
   const PREVIEW_CATALOG=Boolean(PREVIEW_CATEGORY_GROUPS?.length);
   const SHARED_CATALOG=document.getElementById("updown-store")?.classList.contains("uds-premium-white");
   const CATALOG_VIEW_KEY=PREVIEW_CATALOG?"upDownPreviewCatalogView":"upDownPublicCatalogView";
@@ -1403,7 +1403,7 @@
 
     appendMobileMenuButton({
       label:currentLanguage==="en"?"Shop":"Tienda",
-      target:"udsCatalog",
+      target:"udsCategories",
       className:"is-editorial"
     });
 
@@ -1543,18 +1543,30 @@
       }
     }
   }
+  function normalizeBrand(value){return String(value||"").trim().replace(/\s+/g," ").toLocaleLowerCase("es-MX")}
+  function setBrandOptions(node,brands){
+    if(!node)return;
+    const current=normalizeBrand(node.value);
+    const label=currentLanguage==="en"?"Filter by brand · All":"Filtrar por marca · Todas";
+    node.innerHTML='<option value="all">'+escapeHtml(label)+'</option>'+brands.map(([key,name])=>'<option value="'+escapeHtml(key)+'">'+escapeHtml(name)+'</option>').join("");
+    node.value=brands.some(([key])=>key===current)?current:"all";
+    node.setAttribute("aria-label",currentLanguage==="en"?"Filter by brand":"Filtrar por marca");
+  }
   function renderCommerceFilters(){
     const scoped=productsForActiveCategory();
-    const brands=[...new Set(scoped.map(p=>String(p.brand||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    const brandMap=new Map();
+    products.forEach(p=>{const label=String(p.brand||"").trim().replace(/\s+/g," ");const key=normalizeBrand(label);if(key&&!brandMap.has(key))brandMap.set(key,label)});
+    const brands=[...brandMap.entries()].sort((a,b)=>a[1].localeCompare(b[1],currentLanguage,{sensitivity:"base"}));
     const hands=[...new Set(scoped.map(p=>normalizeHand(rawGolfSpecs(p).hand)).filter(Boolean))].sort();
     const flexes=[...new Set(scoped.map(p=>rawGolfSpecs(p).flex).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     const lofts=[...new Set(scoped.map(p=>rawGolfSpecs(p).loft).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 
-    setSelectOptions(el("udsBrandFilter"),brands,currentLanguage==="en"?"All brands":"Todas las marcas");
+    setBrandOptions(el("udsBrandFilter"),brands);
+    setBrandOptions(el("udsCatalogBrandQuick"),brands);
     setSelectOptions(el("udsHandFilter"),hands,currentLanguage==="en"?"Any hand":"Cualquier mano");
     setSelectOptions(el("udsFlexFilter"),flexes,currentLanguage==="en"?"Any flex":"Cualquier flexibilidad");
     setSelectOptions(el("udsLoftFilter"),lofts,currentLanguage==="en"?"Any loft":"Cualquier ángulo de la cara");
-    setSelectOptions(el("udsCatalogBrand"),brands,currentLanguage==="en"?"All brands":"Todas las marcas");
+    setBrandOptions(el("udsCatalogBrand"),brands);
     setSelectOptions(el("udsCatalogHand"),hands,currentLanguage==="en"?"Any hand":"Cualquier mano");
     setSelectOptions(el("udsCatalogFlex"),flexes,currentLanguage==="en"?"Any flex":"Cualquier flexibilidad");
     setSelectOptions(el("udsCatalogLoft"),lofts,currentLanguage==="en"?"Any loft":"Cualquier ángulo de la cara");
@@ -1612,6 +1624,7 @@
       udsCatalogCategory:activeCategory,
       udsCatalogCondition:el("udsConditionFilter")?.value||"all",
       udsCatalogBrand:el("udsBrandFilter")?.value||"all",
+      udsCatalogBrandQuick:el("udsBrandFilter")?.value||"all",
       udsCatalogHand:el("udsHandFilter")?.value||"all",
       udsCatalogFlex:el("udsFlexFilter")?.value||"all",
       udsCatalogLoft:el("udsLoftFilter")?.value||"all",
@@ -1639,7 +1652,7 @@
       const specs=rawGolfSpecs(p);
       const cat=activeCategory==="all"||p.categories?.slug===activeCategory;
       const cond=condition==="all"||p.item_condition===condition;
-      const brandOk=brand==="all"||String(p.brand||"")===brand;
+      const brandOk=brand==="all"||normalizeBrand(p.brand)===normalizeBrand(brand);
       const handOk=hand==="all"||normalizeHand(specs.hand)===hand;
       const flexOk=flex==="all"||specs.flex===flex;
       const loftOk=loft==="all"||specs.loft===loft;
@@ -2449,6 +2462,8 @@
   if(el("udsModalConcierge"))el("udsModalConcierge").onclick=()=>{if(modalProduct)openConcierge(modalProduct,"question")};
   if(el("udsModalTrade"))el("udsModalTrade").onclick=()=>{if(modalProduct)openConcierge(modalProduct,"trade")};
   if(el("udsAdvisorContact"))el("udsAdvisorContact").onclick=()=>openConcierge(null,"question");
+  el("udsCatalogBrandQuick")?.addEventListener("change",event=>{if(el("udsBrandFilter"))el("udsBrandFilter").value=event.target.value;activeCollection="";applyFilters()});
+  document.querySelectorAll("#updown-store [data-advisor-cta]").forEach(button=>{button.addEventListener("click",()=>openConcierge(null,"question"))});
   if(el("udsWhatsApp"))el("udsWhatsApp").onclick=event=>{event.preventDefault();openConcierge(null,"question")};
   if(el("udsContinueShopping"))el("udsContinueShopping").onclick=()=>{closePanels();el("udsCatalog").scrollIntoView({behavior:"smooth"})};
   if(el("udsDockShop"))el("udsDockShop").onclick=openMenu;
@@ -2647,7 +2662,7 @@
           :(currentLanguage==="en"?"View all categories":"Ver todas las categorías");
       }
     }
-    if(catalogHead){catalogHead.querySelector("h2").textContent=siteText("section.catalog");catalogHead.querySelector(".uds-section-intro").textContent=currentLanguage==="en"?"Search, filter and open each product to view configuration, condition and availability.":"Busca, filtra y abre cada producto para ver configuración, condición y disponibilidad."}
+    if(catalogHead){catalogHead.querySelector("h2").textContent=siteText("section.catalog");catalogHead.querySelector(".uds-section-intro")?.remove()}
     el("udsLangEs").classList.toggle("is-active",currentLanguage==="es");el("udsLangEn").classList.toggle("is-active",currentLanguage==="en");el("udsLangEs").setAttribute("aria-pressed",String(currentLanguage==="es"));el("udsLangEn").setAttribute("aria-pressed",String(currentLanguage==="en"));
     el("udsConditionFilter").options[0].text=currentLanguage==="en"?"Any condition":"Cualquier condición";el("udsConditionFilter").options[1].text=currentLanguage==="en"?"New":"Nuevo";el("udsConditionFilter").options[2].text=currentLanguage==="en"?"Pre-owned":"Seminuevo";el("udsConditionFilter").options[3].text=currentLanguage==="en"?"Demo":"Demostración";
     el("udsConditionMobileFilter").options[0].text=currentLanguage==="en"?"Condition: any":"Condición: cualquiera";el("udsConditionMobileFilter").options[1].text=currentLanguage==="en"?"New":"Nuevo";el("udsConditionMobileFilter").options[2].text=currentLanguage==="en"?"Pre-owned":"Seminuevo";el("udsConditionMobileFilter").options[3].text=currentLanguage==="en"?"Demo":"Demostración";
@@ -2657,6 +2672,8 @@
     if(el("udsCatalogApply"))el("udsCatalogApply").textContent=currentLanguage==="en"?"Apply filters":"Aplicar filtros";
     if(el("udsCatalogClear"))el("udsCatalogClear").textContent=currentLanguage==="en"?"Clear filters":"Borrar filtros";
     if(el("udsCatalogFilterToggle"))el("udsCatalogFilterToggle").textContent=currentLanguage==="en"?"Filter catalog":"Filtrar catálogo";
+    document.querySelectorAll("#updown-store [data-advisor-cta]").forEach(button=>{button.textContent=currentLanguage==="en"?"Talk to an advisor":"Hablar con un asesor"});
+    const floatingAdvisor=el("udsWhatsApp");if(floatingAdvisor){floatingAdvisor.querySelector("strong").textContent=currentLanguage==="en"?"Talk to an advisor":"Habla con un asesor";floatingAdvisor.querySelector("small").textContent=currentLanguage==="en"?"Personal assistance":"Atención personalizada"}
     renderCategories();renderCommerceFilters();renderAdvisorBar();renderPicks();renderNewArrivals();applyFilters();renderCart();if(modalProduct&&el("udsModal").classList.contains("is-open"))openProduct(modalProduct,true);
     localizeStaticDom(currentLanguage);
     localizeWhatsAppLinks(currentLanguage);
@@ -3168,7 +3185,7 @@
         if(Array.isArray(items)&&items.length){const list=document.createElement('div');list.className='uds-service-points';items.forEach(text=>{if(typeof text!=='string'||!text.trim())return;const point=document.createElement('div');point.className='uds-service-point';point.textContent=text;list.appendChild(point)});body.appendChild(list)}
         const label=serviceText(row,'cta_label'),url=serviceUrl(row);
         if(label&&url){const actions=document.createElement('div');actions.className='uds-service-actions';const link=document.createElement('a');link.className='uds-btn uds-btn-primary';link.textContent=label;link.href=url;if(new URL(url).origin!==location.origin){link.target='_blank';link.rel='noopener noreferrer'}actions.appendChild(link);body.appendChild(actions)}
-        add('div','uds-service-note',serviceText(row,'note'));
+        add('div','uds-service-note',row.key==='trade'?(currentLanguage==='en'?'Acceptance, valuation and terms are confirmed directly with the store staff.':'La aceptación, valoración y condiciones se confirman directamente con el personal de la tienda.'):serviceText(row,'note'));
       }
       grid.appendChild(card);
     });
@@ -3490,7 +3507,7 @@
   }
 
   function mcInstructorPhone(instructor){
-    let phone=String(instructor.whatsapp_phone||instructor.phone||"").replace(/\D/g,"");
+    let phone=String(instructor.whatsapp_phone||"").replace(/\D/g,"")||String(instructor.phone||"").replace(/\D/g,"");
     if(phone.length===10)phone=`52${phone}`;
     return phone;
   }
@@ -3513,7 +3530,7 @@
       <div class="uds-teacher-copy">
         <div class="uds-eyebrow">${mcLang()==="en"?"Professional instructor":"Profesional e instructor"}</div>
         <h5>${mcEsc(name)}</h5>
-        ${bio?`<p>${mcEsc(bio)}</p>`:""}
+        ${bio?`<p class="uds-instructor-full-bio">${mcEsc(bio)}</p>`:""}
         ${Array.isArray(specialties)&&specialties.length?`<div class="uds-managed-teacher-specialties">${specialties.map(x=>`<span>${mcEsc(x)}</span>`).join("")}</div>`:""}
         ${instructor.is_active===false
           ?`<div class="uds-managed-teacher-unavailable">${mcLang()==="en"?"Not currently accepting lessons":"No disponible para clases por el momento"}</div>`
@@ -4291,7 +4308,7 @@
       {label:txt("Colección completa","Full collection"),onClick:()=>scrollToId("udsCatalog")},
       {label:txt("Compra por categoría","Shop by category"),onClick:()=>scrollToId("udsCategories")},
     ];
-    menu.appendChild(makeGroup(txt("Tienda","Shop"),shop));
+    menu.appendChild(makeButton(txt("Tienda","Shop"),"uds53-direct",()=>scrollToId("udsCategories")));
 
     const categories=getCategories().map(c=>({
       label:c.label,

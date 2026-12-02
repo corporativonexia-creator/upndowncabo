@@ -5,9 +5,9 @@
     window.__UPDOWN_PREVIEW_LOCATION_DISPOSE__();
   }
   const root=document.getElementById("updown-store");
-  if(!root?.classList.contains("uds-preview"))return;
+  if(!root?.classList.contains("uds-premium-white"))return;
   const mapsUrl="https://maps.app.goo.gl/C3v3f8djdNrtRrmC7";
-  const address="Plaza Alba 206, El Tezal, 23454 Cabo San Lucas, B.C.S.";
+  const address=()=>locale()==="en"?"Plaza Alba 206, 2nd floor, El Tezal, 23454 Cabo San Lucas, B.C.S.":"Plaza Alba 206, 2do nivel, El Tezal, 23454 Cabo San Lucas, B.C.S.";
   const number="+52 624 355 4700";
   const locale=()=>document.documentElement.lang.toLowerCase().startsWith("en")?"en":"es";
   const copies={
@@ -17,15 +17,15 @@
       intro:"El equipo ideal también se encuentra en persona. Ven a conocer la tienda y recibe orientación para tu próxima ronda.",
       addressTitle:"Dónde estamos",
       directionsTitle:"Cómo encontrarnos",
-      directions:"Ingresa por la calle lateral, entre Plaza Patio La Luna y Galerías El Triunfo. Gira a la derecha en la primera cuadra. Encontrarás UP AND DOWN en Plaza Alba 206, casi frente a MASXMENOSCABO.",
-      hoursTitle:"Horario temporal por apertura",
-      hours:"Lunes a domingo · 12:00 p. m. a 8:00 p. m.",
-      hoursNote:"Atención por WhatsApp las 24 horas, los 7 días de la semana.",
+      directions:"Ingresa por la calle lateral, entre Plaza Patio La Luna y Galerías El Triunfo. Gira a la derecha en la primera cuadra. Encontrarás UP AND DOWN en Plaza Alba 206, 2do nivel, casi frente a MASXMENOSCABO.",
+      hoursTitle:"Horarios",
+      hours:"Lunes a viernes: 12:00 a 20:00 hrs.\nSábados: cerrado.\nDomingos: 14:00 a 18:00 hrs.",
+      hoursNote:"Por cita: 24 hrs, de lunes a domingo.",
       map:"Cómo llegar en Google Maps",
       chat:"Escríbenos por WhatsApp",
       contactTitle:"Contacto directo",
-      footerDirections:"Cómo llegar · Plaza Alba 206",
-      footerHours:"Horario: todos los días de 12 p. m. a 8 p. m.",
+      footerDirections:"Cómo llegar · Plaza Alba 206, 2do nivel",
+      footerHours:"Lun–vie: 12:00–20:00 · Sáb: cerrado · Dom: 14:00–18:00 · Por cita: 24 hrs, lun–dom.",
       accessible:"Abrir ubicación de UP AND DOWN Cabo en Google Maps"
     },
     en:{
@@ -34,15 +34,15 @@
       intro:"Great equipment deserves a personal look. Explore our store and get advice for your next round.",
       addressTitle:"Find our store",
       directionsTitle:"Directions",
-      directions:"Take the frontage road between Plaza Patio La Luna and Galerías El Triunfo. Turn right at the first block. You'll find UP AND DOWN at Plaza Alba 206, almost directly across from MASXMENOSCABO.",
-      hoursTitle:"Temporary opening schedule",
-      hours:"Monday–Sunday · 12:00 p.m. to 8:00 p.m.",
-      hoursNote:"WhatsApp assistance available 24/7.",
+      directions:"Take the frontage road between Plaza Patio La Luna and Galerías El Triunfo. Turn right at the first block. You'll find UP AND DOWN at Plaza Alba 206, 2nd floor, almost directly across from MASXMENOSCABO.",
+      hoursTitle:"Opening hours",
+      hours:"Monday–Friday: 12:00–20:00.\nSaturday: closed.\nSunday: 14:00–18:00.",
+      hoursNote:"By appointment: 24 hours, Monday–Sunday.",
       map:"Directions in Google Maps",
       chat:"Message us on WhatsApp",
       contactTitle:"Direct contact",
-      footerDirections:"Directions · Plaza Alba 206",
-      footerHours:"Hours: daily, 12 p.m.–8 p.m.",
+      footerDirections:"Directions · Plaza Alba 206, 2nd floor",
+      footerHours:"Mon–Fri: 12:00–20:00 · Sat: closed · Sun: 14:00–18:00 · By appointment: 24/7.",
       accessible:"Open UP AND DOWN Cabo's location in Google Maps"
     }
   };
@@ -103,7 +103,7 @@
     const t=copies[locale()];
     const values={
       udsVisitKicker:t.kicker,udsVisitHeading:t.title,udsVisitIntro:t.intro,
-      udsVisitAddressLabel:t.addressTitle,udsVisitAddress:address,
+      udsVisitAddressLabel:t.addressTitle,udsVisitAddress:address(),
       udsVisitDirectionsLabel:t.directionsTitle,udsVisitDirections:t.directions,
       udsVisitHoursLabel:t.hoursTitle,udsVisitHours:t.hours,
       udsVisitHoursNote:t.hoursNote,udsVisitContactLabel:t.contactTitle,

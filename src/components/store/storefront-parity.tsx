@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreSearch } from "./responsive/store-search";
+import "./repair-service-catalog.css";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -211,9 +212,10 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
     }).catch(() => { /* The local bilingual catalog remains available. */ });
     let stopCoursePagination = () => {};
     let previewServicesScript: HTMLScriptElement | null = null;
+    let repairCatalogScript: HTMLScriptElement | null = null;
     let previewLocationScript: HTMLScriptElement | null = null;
     const script = document.createElement("script");
-    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-catalog-presentation-v11-20261117" : "/updown-parity-runtime.js?v=public-catalog-presentation-v11-20261117"; script.async = false; script.dataset.updownParity = "true";
+    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-commercial-v12-20261201" : "/updown-parity-runtime.js?v=public-commercial-v12-20261201"; script.async = false; script.dataset.updownParity = "true";
     script.onload = () => {
       window.__UPDOWN_PARITY_BOOTED__ = true;
       if (root) { repairStoreText(root); if (deviceMode === "desktop") restoreDesktopCart(root); }
@@ -222,15 +224,23 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
       // Location Stage 8 is still private and remains preview-only.
       {
         previewServicesScript = document.createElement("script");
-        previewServicesScript.src = "/updown-preview-services-stage7.js?v=services-premium-shared-v5-20261117";
+        previewServicesScript.src = "/updown-preview-services-stage7.js?v=services-premium-shared-v6-20261201";
         previewServicesScript.dataset.updownPreviewServices = "stage7";
         previewServicesScript.async = false;
         previewServicesScript.onerror = () => console.error("UP AND DOWN: no se pudo cargar Servicios · Etapa 7.");
         document.body.appendChild(previewServicesScript);
       }
-      if (previewMode) {
+      // Amplía únicamente el detalle de reparaciones con opciones de contacto.
+      // Se ejecuta también en la tienda pública y conserva el CTA administrable.
+      repairCatalogScript = document.createElement("script");
+      repairCatalogScript.src = "/updown-repair-catalog.js?v=taller-whatsapp-v1-20261201";
+      repairCatalogScript.dataset.updownRepairCatalog = "true";
+      repairCatalogScript.async = false;
+      repairCatalogScript.onerror = () => console.error("UP AND DOWN: no se pudo cargar el catálogo de reparaciones.");
+      document.body.appendChild(repairCatalogScript);
+      {
         previewLocationScript = document.createElement("script");
-        previewLocationScript.src = "/updown-preview-location-stage8.js?v=location-stage8-v3-directions-20261108";
+        previewLocationScript.src = "/updown-preview-location-stage8.js?v=location-official-hours-v4-20261201";
         previewLocationScript.dataset.updownPreviewLocation = "stage8";
         previewLocationScript.async = false;
         previewLocationScript.onerror = () => console.error("UP AND DOWN: no se pudo cargar Ubicación · Etapa 8.");
@@ -248,6 +258,7 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
       observer?.disconnect();
       stopCoursePagination();
       previewServicesScript?.remove();
+      repairCatalogScript?.remove();
       previewLocationScript?.remove();
       script.remove();
       script.onload = null;

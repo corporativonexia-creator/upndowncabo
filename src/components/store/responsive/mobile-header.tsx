@@ -133,7 +133,7 @@ export function MobileHeader({ previewMode = false }: { previewMode?: boolean })
             })}
           </div>
           <div className="uds-native-menu-list">
-            <button type="button" onClick={() => navigate("udsCatalog")}>{t("mobile.shop")} <span>›</span></button>
+            <button type="button" onClick={() => navigate("udsCategories")}>{t("mobile.shop")} <span>›</span></button>
             <button type="button" onClick={() => navigate("udsCategories")}>{t("mobile.categories")} <span>›</span></button>
             <button type="button" onClick={() => navigate("udsServices")}>{t("mobile.services")} <span>›</span></button>
             <button type="button" onClick={() => navigate("udsCourses")}>{t("mobile.courses")} <span>›</span></button>

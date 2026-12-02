@@ -32,13 +32,7 @@
 
     if (arrivals.nextElementSibling !== section) arrivals.insertAdjacentElement("afterend", section);
 
-    // Intro is page copy; service records and their order remain untouched.
-    const intro = section.querySelector(".uds-section-intro");
-    if (intro) {
-      intro.textContent = lang() === "en"
-        ? "Equipment care, trade-ins, consignment and guidance in one place."
-        : "Cuidado de equipo, intercambios, consignación y asesoría en un solo lugar.";
-    }
+    section.querySelector(".uds-section-intro")?.remove();
 
     for (const card of grid.querySelectorAll(":scope > [data-service-card]")) {
       card.classList.add("uds-preview-service-compact");

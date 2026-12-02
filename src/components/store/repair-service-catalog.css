@@ -1,0 +1,120 @@
+/* Taller: opciones WhatsApp dentro de la tarjeta administrable de reparaciones. */
+#updown-store #udsServices .uds-repair-catalog {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0 18px;
+}
+#updown-store #udsServices .uds-repair-catalog-title {
+  margin: 0 0 3px;
+  color: #143e35;
+  font: 600 clamp(19px, 2vw, 25px)/1.25 "Cormorant Garamond", Georgia, serif;
+}
+#updown-store #udsServices .uds-repair-catalog-intro {
+  margin: 0 0 14px;
+  color: #52645c;
+  font: 400 13px/1.6 Inter, Arial, sans-serif;
+}
+#updown-store #udsServices .uds-repair-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+#updown-store #udsServices a.uds-repair-service-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 47px;
+  padding: 11px 14px;
+  border: 1px solid #e1e8dd;
+  border-radius: 11px;
+  background: #f6f7f3;
+  color: #173f34;
+  font: 500 12px/1.4 Inter, Arial, sans-serif;
+  text-decoration: none;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+#updown-store #udsServices a.uds-repair-service-link:hover {
+  background: #edf4e2;
+  border-color: #a6d554;
+}
+#updown-store #udsServices a.uds-repair-service-link:focus-visible {
+  outline: 3px solid #8fca2e;
+  outline-offset: 2px;
+}
+#updown-store #udsServices .uds-repair-service-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+#updown-store #udsServices .uds-repair-service-name::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #abd93f;
+}
+#updown-store #udsServices .uds-repair-service-arrow {
+  flex: 0 0 auto;
+  font-size: 16px;
+  color: #55785f;
+}
+#updown-store #udsServices .uds-repair-catalog-conditions {
+  margin-top: 17px;
+  padding: 13px 16px;
+  border-left: 3px solid #b4d856;
+  background: #f8f9f6;
+  border-radius: 0 9px 9px 0;
+}
+#updown-store #udsServices .uds-repair-conditions-title {
+  margin: 0 0 6px;
+  color: #25483f;
+  font: 700 12px/1.4 Inter, Arial, sans-serif;
+}
+#updown-store #udsServices .uds-repair-catalog-conditions ul {
+  margin: 0;
+  padding-left: 19px;
+  color: #40554c;
+  font: 400 12px/1.55 Inter, Arial, sans-serif;
+}
+@media (max-width: 700px) {
+  #updown-store #udsServices .uds-repair-catalog-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  #updown-store #udsServices a.uds-repair-service-link {
+    min-height: 46px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #updown-store #udsServices a.uds-repair-service-link {
+    transition: none;
+  }
+}
+
+/* Ajustes comerciales de diciembre. */
+#updown-store:is(.uds-preview,.uds-premium-white) #udsAdvisorContact,
+#updown-store:is(.uds-preview,.uds-premium-white) .uds-advisor-repeat {
+ background:#b5df39!important;color:#143e35!important;border:1px solid #b5df39!important;border-radius:999px!important;
+ min-height:46px!important;padding:12px 23px!important;font-weight:800!important;box-shadow:0 5px 15px rgba(105,151,36,.15)!important;
+}
+#updown-store .uds-advisor-repeat-wrap{display:flex;justify-content:center;padding:18px 0 8px}
+#updown-store .uds-quick-brand{display:flex!important;align-items:center;min-width:0;order:2;flex:0 1 205px}
+#updown-store .uds-quick-brand select{width:100%;min-height:38px;padding:7px 27px 7px 11px;background:#fff;border:1px solid #dbe5dc;border-radius:10px;color:#173e35;font-size:12px}
+#updown-store #udsTeachers .uds-managed-teacher .uds-instructor-full-bio{display:block!important;white-space:pre-wrap!important;overflow:visible!important;max-height:none!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;text-overflow:clip!important;max-width:none!important;line-height:1.75!important}
+#updown-store #udsVisitHours{white-space:pre-line!important}
+@media(min-width:1024px){
+ .uds-device-ux--desktop #updown-store:is(.uds-preview,.uds-premium-white) #udsWhatsApp,
+ #updown-store:is(.uds-preview,.uds-premium-white).uds-ux-v3 #udsWhatsApp{
+ display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:fixed!important;left:18px!important;bottom:18px!important;width:auto!important;height:auto!important;padding:9px 18px 9px 10px!important;gap:10px!important;border-radius:999px!important;background:#b5df39!important;color:#143e35!important;border:1px solid #a8ce35!important;box-shadow:0 6px 24px rgba(20,62,53,.16)!important}
+ #updown-store #udsWhatsApp .uds-whatsapp-icon{background:#143e35!important;color:white!important;border-radius:50%!important;width:37px!important;height:37px!important}
+ #updown-store #udsWhatsApp svg{width:22px;height:22px}
+ #updown-store #udsWhatsApp .uds-whatsapp-copy{display:block!important}
+ #updown-store #udsWhatsApp .uds-whatsapp-copy small{color:#36543b!important}
+}
+@media(max-width:1023px){#updown-store .uds-quick-brand{flex:1 1 145px}#updown-store #udsDockAdvisor{background:#b5df39!important;color:#143e35!important;border-radius:999px!important}}
