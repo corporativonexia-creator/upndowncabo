@@ -215,7 +215,7 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
     let repairCatalogScript: HTMLScriptElement | null = null;
     let previewLocationScript: HTMLScriptElement | null = null;
     const script = document.createElement("script");
-    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-service-anchor-v13-20261201" : "/updown-parity-runtime.js?v=public-service-anchor-v13-20261201"; script.async = false; script.dataset.updownParity = "true";
+    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-live-brand-facets-v14-20261202" : "/updown-parity-runtime.js?v=public-live-brand-facets-v14-20261202"; script.async = false; script.dataset.updownParity = "true";
     script.onload = () => {
       window.__UPDOWN_PARITY_BOOTED__ = true;
       if (root) { repairStoreText(root); if (deviceMode === "desktop") restoreDesktopCart(root); }
