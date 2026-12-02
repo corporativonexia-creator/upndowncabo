@@ -1,0 +1,34 @@
+/* Scoped active-filter UI; no layout or styling changes to product cards. */
+#updown-store #udsActiveFilters[hidden]{display:none!important}
+#updown-store #udsActiveFilters{
+ display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px;width:100%;min-width:0;
+ margin:0 0 15px;padding:12px 0 14px;border-bottom:1px solid #e4eae1;
+}
+#updown-store #udsActiveFilters .uds-active-filters-label{
+ font:700 10px/1.4 Inter,Arial,sans-serif;text-transform:uppercase;letter-spacing:.065em;color:#557063;margin-right:4px;
+}
+#updown-store #udsActiveFilters button.uds-active-filter-chip{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;max-width:100%;min-height:34px;
+ padding:5px 10px 5px 13px;border-radius:999px;border:1px solid #b5df39;background:#eaf6c7;color:#173e35;
+ font:700 12px/1.35 Inter,Arial,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease;
+}
+#updown-store #udsActiveFilters button.uds-active-filter-chip.is-category{background:#143e35;color:#fff;border-color:#143e35}
+#updown-store #udsActiveFilters button.uds-active-filter-chip>span:first-child{min-width:0;overflow-wrap:anywhere;text-align:left}
+#updown-store #udsActiveFilters .uds-active-filter-cross{
+ display:grid;place-items:center;flex:0 0 20px;height:20px;border-radius:50%;background:rgba(20,62,53,.08);
+ font:400 18px/1 Arial,sans-serif;
+}
+#updown-store #udsActiveFilters .is-category .uds-active-filter-cross{background:rgba(255,255,255,.17)}
+#updown-store #udsActiveFilters button.uds-active-filter-chip:hover{background:#b5df39;border-color:#a8cf36;color:#143e35}
+#updown-store #udsActiveFilters button.uds-active-filters-clear{
+ padding:7px 5px;border:0;background:transparent;color:#426452;min-height:34px;
+ font:700 11px/1.4 Inter,Arial,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px;
+}
+#updown-store #udsActiveFilters button:focus-visible{outline:2px solid #143e35;outline-offset:3px}
+@media(max-width:760px){
+ #updown-store #udsActiveFilters{gap:7px;margin-bottom:12px;padding:10px 0 12px}
+ #updown-store #udsActiveFilters .uds-active-filters-label{flex:0 0 100%;margin:0 0 1px}
+ #updown-store #udsActiveFilters button.uds-active-filter-chip{min-height:40px}
+ #updown-store #udsActiveFilters button.uds-active-filters-clear{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){#updown-store #udsActiveFilters button{transition:none!important}}

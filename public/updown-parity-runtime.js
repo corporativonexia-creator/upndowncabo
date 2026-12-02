@@ -1659,6 +1659,87 @@
         :(currentLanguage==="en"?"Clear filters":"Borrar filtros");
     }
   }
+  // Active filter chips are projections of the existing master state, not a second filter system.
+  function activeFilterEntries(){
+    const en=currentLanguage==="en";
+    const entries=[];
+    const add=(key,label,value)=>{if(value&&value!=="all")entries.push({key,label,value})};
+    if(activeCategory!=="all"){
+      const category=categories.find(c=>c.slug===activeCategory);
+      add("category",en?"Category":"Categoría",category?categoryLabel(category):activeCategory);
+    }
+    const brand=el("udsBrandFilter");
+    add("brand",en?"Brand":"Marca",brand?.value!=="all"?brand?.selectedOptions?.[0]?.textContent||brand?.value:"");
+    const condition=el("udsConditionFilter")?.value;
+    add("condition",en?"Condition":"Condición",condition&&condition!=="all"?(en?conditionLabelsEn:conditionLabels)[condition]||condition:"");
+    for(const [id,key,label] of [["udsHandFilter","hand",en?"Hand":"Mano"],["udsFlexFilter","flex",en?"Flex":"Flexibilidad"],["udsLoftFilter","loft",en?"Loft":"Loft"]]){
+      const control=el(id);
+      if(control&&!control.disabled&&control.value!=="all")add(key,label,control.selectedOptions?.[0]?.textContent||control.value);
+    }
+    const query=(el("udsSearch")?.value||"").trim();
+    if(query)entries.push({key:"search",label:en?"Search":"Búsqueda",value:query});
+    return entries;
+  }
+  function removeActiveFilter(key){
+    const ids={brand:"udsBrandFilter",condition:"udsConditionFilter",hand:"udsHandFilter",flex:"udsFlexFilter",loft:"udsLoftFilter"};
+    if(key==="category"){
+      // setCategory already preserves the selected brand and clears technical
+      // selectors that do not apply without a club category.
+      setCategory("all");
+      return;
+    }
+    if(key==="search"){
+      if(el("udsSearch"))el("udsSearch").value="";
+      previewSearchCommitted=false;
+    }else if(ids[key]){
+      const control=el(ids[key]);
+      if(control)control.value="all";
+      if(key==="brand")pendingInitialBrand="";
+    }else return;
+    activeCollection="";
+    applyFilters();
+  }
+  function renderActiveFilters(){
+    const root=el("udsActiveFilters");
+    if(!root)return;
+    const entries=activeFilterEntries();
+    const en=currentLanguage==="en";
+    const focused=root.contains(document.activeElement);
+    root.hidden=!entries.length;
+    root.setAttribute("aria-label",en?"Active filters":"Filtros activos");
+    root.replaceChildren();
+    if(!entries.length){
+      if(focused)el("udsClearFilters")?.focus({preventScroll:true});
+      return;
+    }
+    const heading=document.createElement("span");
+    heading.className="uds-active-filters-label";
+    heading.textContent=en?"Active filters":"Filtros activos";
+    root.appendChild(heading);
+    for(const item of entries){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="uds-active-filter-chip"+(item.key==="category"?" is-category":"");
+      button.dataset.filterKey=item.key;
+      button.setAttribute("aria-label",(en?"Remove ":"Quitar ")+item.label+": "+item.value);
+      const text=document.createElement("span");
+      text.textContent=item.value;
+      const cross=document.createElement("span");
+      cross.className="uds-active-filter-cross";
+      cross.setAttribute("aria-hidden","true");
+      cross.textContent="×";
+      button.append(text,cross);
+      button.addEventListener("click",()=>removeActiveFilter(item.key));
+      root.appendChild(button);
+    }
+    const clear=document.createElement("button");
+    clear.type="button";
+    clear.className="uds-active-filters-clear";
+    clear.textContent=en?"Clear all":"Limpiar todos";
+    clear.addEventListener("click",clearCommerceFilters);
+    root.appendChild(clear);
+    if(focused)root.querySelector("button")?.focus({preventScroll:true});
+  }
   function syncFilterUi(){
     if(el("udsFilterCount"))el("udsFilterCount").textContent=String(currentFilterCount());
     if(el("udsCategoryMobileFilter"))el("udsCategoryMobileFilter").value=activeCategory;
@@ -1675,6 +1756,8 @@
       udsCatalogSort:el("udsSortFilter")?.value||"featured"
     };
     Object.entries(syncMap).forEach(([id,value])=>{if(el(id)&&el(id).value!==String(value))el(id).value=String(value)});
+    if(el("udsCategorySelect"))el("udsCategorySelect").value=activeCategory;
+    renderActiveFilters();
   }
   function setCategory(category){
     activeCategory=category;
