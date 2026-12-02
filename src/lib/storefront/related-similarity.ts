@@ -63,7 +63,7 @@ export function scoreRelated(current: SimilarityInput, candidate: SimilarityInpu
   // Category is a hard gate, not a score that can be outweighed by brand.
   if (!current.categoryId || current.categoryId !== candidate.categoryId || candidate.stock <= 0 || candidate.price <= 0) return null;
   const cat=norm(current.category);
-  const clubs=/driver|madera|wood|hibrid|hybrid|fierro|hierro|iron|wedge|putter|equipo completo|set completo|complete set/.test(cat);
+  const clubs=/driver|madera|wood|hibrid|hybrid|fierro|hierro|iron|wedge|putter|equipos? completos?|sets? completos?|complete sets?/.test(cat);
   const apparel=/ropa|apparel|zapato|shoe|calzado|guante|glove/.test(cat);
   let score=100,tier=0,configurationMatches=0;
   const sameBrand=equal(norm(current.brand),norm(candidate.brand));
@@ -94,7 +94,7 @@ export function scoreRelated(current: SimilarityInput, candidate: SimilarityInpu
       if(x!==null&&y!==null&&Math.abs(x-y)<=1){score+=15;configurationMatches++}
       if(equal(spec(current,["type","tipo","configuration"]),spec(candidate,["type","tipo","configuration"]))){score+=15;configurationMatches++}
     }
-    if(/fierro|hierro|iron|equipo completo|set completo|complete set/.test(cat)){
+    if(/fierro|hierro|iron|equipos? completos?|sets? completos?|complete sets?/.test(cat)){
       if(equal(spec(current,["clubs","club_count","configuration"]),spec(candidate,["clubs","club_count","configuration"]))){score+=15;configurationMatches++}
     }
   }
@@ -112,6 +112,6 @@ export function scoreRelated(current: SimilarityInput, candidate: SimilarityInpu
   if(sameBrand)score+=10;
   if(equal(norm(current.condition),norm(candidate.condition)))score+=10;
   if(candidate.image)score+=5;
-  const relation=configurationMatches>=2?"Configuración similar":sameModel?"Mismo modelo":similarPrice?"Precio similar":sameBrand?"Misma marca":"Misma categoría";
+  const relation=configurationMatches>=2&&tier===0?"Configuración similar":sameModel?"Mismo modelo":similarPrice?"Precio similar":sameBrand?"Misma marca":"Misma categoría";
   return {score,tier,priceDistance,relation};
 }
