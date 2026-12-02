@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { productKeyFor, type ShareableProduct } from "./product-share";
 import { onlinePrice,matchOnlineCampaign,type PublicCampaign } from "./online-pricing";
+import { scoreRelated, type SimilarityInput } from "./related-similarity";
 
 /** Visible, purchasable relations. Each card is a product or an exact live variant. */
 export type RelatedProduct = {
@@ -19,7 +20,7 @@ export type RelatedProduct = {
 
 type ProductRow = {
   id: string; name: string; category_id: string | null; brand: string | null; sku:string|null;barcode:string|null;
-  model: string | null; price: number | null; sale_price: number | null;
+  model: string | null; item_condition: string | null; specifications: Record<string,unknown> | null; price: number | null; sale_price: number | null;
   currency: string | null; stock: number | null; cover_image_url: string | null;
   product_images: Array<{ image_url: string; is_primary: boolean; sort_order: number }> | null;
 };
@@ -39,46 +40,26 @@ function amount(value: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-/**
- * Related selection: active inventory in the same product category, followed
- * by the same brand. Matching active variants are shown as individual cards.
- * No writes, no stock mutation and no unlisted/draft products.
- */
+/** In-stock alternatives from the exact category. Never fill with other categories. */
 export async function findRelatedProducts(current: ShareableProduct): Promise<RelatedProduct[]> {
-  const db = await createClient();
-  // The product page already validated this category and brand. Reuse them.
-  const categoryId = current.categoryId;
-  const brand = current.brand;
-
-  const projection = "id,name,category_id,brand,model,sku,barcode,price,sale_price,currency,stock,cover_image_url,product_images(image_url,is_primary,sort_order)";
-  const empty = {data: [] as ProductRow[], error: null};
-  const [inCategory, byBrand, campaignsResult] = await Promise.all([
-    categoryId
-      ? db.from("products").select(projection).eq("status","active").eq("online_visible",true)
-          .eq("category_id",categoryId).order("created_at",{ascending:false}).limit(90)
-      : Promise.resolve(empty),
-    brand
-      ? db.from("products").select(projection).eq("status","active").eq("online_visible",true)
-          .ilike("brand",brand).order("created_at",{ascending:false}).limit(35)
-      : Promise.resolve(empty),
-    db.rpc("pos22_public_active_promotions"),
-  ]);
-  if (campaignsResult.error&&!["PGRST202","42883"].includes(String(campaignsResult.error.code||"")))
-    throw new Error("No se pudieron validar las promociones activas.");
+  if(!current.categoryId)return [];
+  const db=await createClient();
+  const categoryId=current.categoryId;
+  const projection="id,name,category_id,brand,model,item_condition,specifications,sku,barcode,price,sale_price,currency,stock,cover_image_url,product_images(image_url,is_primary,sort_order)";
+  const parents=new Map<string,ProductRow>();
+  const campaignsPromise=db.rpc("pos22_public_active_promotions");
+  // Paginate deterministically so older, closer matches are not discarded.
+  for(let offset=0;offset<10000;offset+=300){
+    const result=await db.from("products").select(projection).eq("status","active").eq("online_visible",true)
+      .eq("category_id",categoryId).order("id",{ascending:true}).range(offset,offset+299);
+    if(result.error)return [];
+    const batch=(result.data||[]) as ProductRow[];
+    for(const row of batch)if(row.category_id===categoryId)parents.set(row.id,row);
+    if(batch.length<300)break;
+  }
+  const campaignsResult=await campaignsPromise;
+  if(campaignsResult.error&& !["PGRST202","42883"].includes(String(campaignsResult.error.code||"")))return [];
   const campaigns=(Array.isArray(campaignsResult.data)?campaignsResult.data:[]) as PublicCampaign[];
-  if (inCategory.error && byBrand.error) return [];
-
-  const parents = new Map<string,ProductRow>();
-  for (const row of [...(inCategory.data || []),...(byBrand.data || [])] as ProductRow[]) {
-    parents.set(row.id,row);
-  }
-  // Include siblings even if the category list was truncated.
-  if (!parents.has(current.parentId)) {
-    const sameParent=await db.from("products").select(projection)
-      .eq("id",current.parentId).eq("status","active").eq("online_visible",true).maybeSingle();
-    if(sameParent.data) parents.set(sameParent.data.id,sameParent.data as ProductRow);
-  }
-
   const parentIds=[...parents.keys()];
   if (!parentIds.length) return [];
   const variantsByParent = new Map<string,VariantRow[]>();
@@ -94,7 +75,7 @@ export async function findRelatedProducts(current: ShareableProduct): Promise<Re
         .in("product_id",ids).eq("is_active",true).order("id",{ascending:true}).limit(700)
     ));
     for(const result of results){
-      if(result.error)continue;
+      if(result.error)return [];
       for(const variant of (result.data||[]) as VariantRow[]){
         const entries=variantsByParent.get(variant.product_id)||[];
         entries.push(variant);
@@ -103,22 +84,26 @@ export async function findRelatedProducts(current: ShareableProduct): Promise<Re
     }
   }
 
-  const normalized=(value: string | null | undefined)=>String(value||"").trim().toLowerCase();
-  const rows: Array<{ product: RelatedProduct; score: number }> = [];
+  const source: SimilarityInput={...current,image:current.images.length>0};
+  const rows: Array<{product:RelatedProduct;score:number;tier:number;priceDistance:number}>=[];
+  function append(product: RelatedProduct,parent: ProductRow,attrs:Record<string,unknown>){
+    const match=scoreRelated(source,{
+      name:product.name,brand:parent.brand,model:parent.model,condition:parent.item_condition||"",
+      category:current.category,categoryId:parent.category_id,parentId:parent.id,
+      price:product.price,currency:product.currency,stock:product.stock,
+      image:Boolean(product.image),specifications:{...(parent.specifications||{}),...attrs},
+    });
+    if(match)rows.push({...match,product:{...product,relation:match.relation}});
+  }
   for(const parent of parents.values()) {
     const images=(parent.product_images || []).slice().sort((a,b)=>
       Number(Boolean(b.is_primary))-Number(Boolean(a.is_primary)) ||
       amount(a.sort_order)-amount(b.sort_order));
     const mainImage=photo(parent.cover_image_url) || images.map(i=>photo(i.image_url)).find(Boolean) || null;
     const siblings=variantsByParent.get(parent.id) || [];
-    const similarBrand=Boolean(current.brand) && normalized(parent.brand)===normalized(current.brand);
-    const similarModel=Boolean(current.model) && normalized(parent.model)===normalized(current.model);
-    const sameParent=parent.id===current.parentId;
-    const score=(sameParent?100:0)+(similarModel?20:0)+(similarBrand?10:0)+5;
-    const relation=sameParent?"Otra configuración":similarModel?"Mismo modelo":similarBrand?"Misma marca":"Misma categoría";
     if(siblings.length) {
       for(const variant of siblings){
-        if(variant.id===current.variantId) continue;
+        if(variant.id===current.variantId||amount(variant.stock)<=0) continue;
         const title=String(variant.title||variant.sku||"").trim();
         const displayName=title && !/^(principal|única|unica)$/i.test(title)
           ? parent.name+" · "+title : parent.name;
@@ -129,28 +114,28 @@ export async function findRelatedProducts(current: ShareableProduct): Promise<Re
         const price=pricing.price;
         if(price<=0) continue;
         const attrs=variant.attributes||{};
-        rows.push({score,product:{
+        append({
           id:"variant:"+variant.id,
           key:productKeyFor({id:parent.id,variant_id:variant.id,name:displayName}),
           name:displayName,brand:parent.brand,price,comparePrice:pricing.comparePrice,campaignPercent:pricing.campaignPercent,currency:parent.currency||"MXN",
-          stock:Math.max(0,amount(variant.stock)),relation,
+          stock:Math.max(0,amount(variant.stock)),relation:"Misma categoría",
           image:photo(attrs.image_url)||photo(attrs.photo_url)||mainImage,
-        }});
+        },parent,attrs);
       }
-    } else if(parent.id!==current.parentId){
+    } else if(parent.id!==current.parentId&&amount(parent.stock)>0){
       const list=amount(parent.price);
       const special=parent.sale_price;
       const campaign=matchOnlineCampaign(campaigns,{categoryId:parent.category_id,sku:parent.sku,barcode:parent.barcode});
       const pricing=onlinePrice({price:list,salePrice:special,campaignPercent:Number(campaign?.discount_percent||0)});
       const price=pricing.price;
       if(price<=0)continue;
-      rows.push({score,product:{
+      append({
         id:parent.id,key:productKeyFor({id:parent.id,name:parent.name}),
         name:parent.name,brand:parent.brand,price,comparePrice:pricing.comparePrice,campaignPercent:pricing.campaignPercent,currency:parent.currency||"MXN",
-        stock:Math.max(0,amount(parent.stock)),relation,image:mainImage,
-      }});
+        stock:Math.max(0,amount(parent.stock)),relation:"Misma categoría",image:mainImage,
+      },parent,{});
     }
   }
-  return rows.sort((a,b)=>b.score-a.score || b.product.stock-a.product.stock)
+  return rows.sort((a,b)=>a.tier-b.tier || b.score-a.score || a.priceDistance-b.priceDistance || a.product.name.localeCompare(b.product.name) || a.product.id.localeCompare(b.product.id))
     .slice(0,96).map(row=>row.product);
 }
