@@ -27,6 +27,21 @@ function amount(value: number, currency: string) {
   catch { return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(value); }
 }
 
+type DetailIconName = "chat" | "trade" | "share" | "link" | "pin" | "cart" | "check" | "arrow";
+function DetailIcon({ name }: { name: DetailIconName }) {
+  const paths: Record<DetailIconName, React.ReactNode> = {
+    chat: <><path d="M20.5 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l1.9-4.8a8.5 8.5 0 1 1 15.6-4.7Z"/><path d="M8 10h8M8 14h5"/></>,
+    trade: <><path d="M4 7h15l-3-3m3 3-3 3M20 17H5l3-3m-3 3 3 3"/></>,
+    share: <><path d="m8 11 8-5m-8 7 8 5"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></>,
+    link: <><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0)"/></>,
+    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+    cart: <><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L20 8H6.2"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></>,
+    check: <path d="m5 12 4 4L19 6"/>,
+    arrow: <path d="M5 12h14m-5-5 5 5-5 5"/>
+  };
+  return <svg className="ud-detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
+}
+
 export default function ProductDetail({ product, preview }: { product: ShareableProduct; preview: boolean }) {
   const language = useStorefrontLanguage();
   const t = (es: string, en: string) => language === "en" ? en : es;
@@ -328,14 +343,6 @@ export default function ProductDetail({ product, preview }: { product: Shareable
             {product.comparePrice != null && <del>{amount(product.comparePrice, product.currency)}</del>}
           </div>
           <p className="ud-product-shipping">{t("Envío no incluido", "Shipping not included")}</p>
-          <div className="ud-product-description">
-            <p>{expanded ? product.description : shortDescription}</p>
-            {hasLongDescription && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? t("Ver menos", "Show less") : t("Ver más", "Show more")}</button>}
-          </div>
-          <h2 className="ud-product-section-label">{t("Configuración", "Specifications")}</h2>
-          <dl className="ud-product-spec-grid">{(configure.length ? configure : [{ label: t("Producto", "Product"), value: product.name }]).map((entry, index) =>
-            <div className="ud-product-spec" key={entry.label + index}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>)}
-          </dl>
           {product.hasVariants && !product.variantId && <div className="ud-product-variant-picker">
             <h2 className="ud-product-section-label">{t("Elige tu variante", "Choose a variant")}</h2>
             <div className="ud-product-variant-options">
@@ -345,6 +352,25 @@ export default function ProductDetail({ product, preview }: { product: Shareable
               )}>{v.title || t("Variante", "Variant")} · {v.stock > 0 ? v.stock + t(" pza.", " available") : t("Agotado", "Sold out")}</a>)}
             </div>
           </div>}
+          <div className="ud-product-actions ud-product-purchase" aria-label={t("Opciones de contacto y compra", "Contact and purchase options")}>
+            <a className="ud-product-question" href={contactLink} target="_blank" rel="noopener noreferrer">
+              <DetailIcon name="chat"/><span>{t("Preguntar por WhatsApp", "Ask on WhatsApp")}</span><DetailIcon name="arrow"/>
+            </a>
+            <a className="ud-product-trade" href={tradeLink} target="_blank" rel="noopener noreferrer"><DetailIcon name="trade"/><span>{t("Intercambiar equipo", "Trade in equipment")}</span></a>
+            <button className="ud-product-cart" type="button" onClick={addToCart} disabled={product.stock <= 0 || (product.hasVariants && !product.variantId)} title={cartActionName} aria-label={cartActionName}>
+              <DetailIcon name="cart"/><span>{t("Agregar al carrito", "Add to cart")}</span>
+            </button>
+          </div>
+          {cartMessage && <p className="ud-product-feedback" role="status">{cartMessage}</p>}
+          {added && <a className="ud-product-to-cart" href={catalogHref}>{t("Seguir explorando productos", "Keep shopping")}</a>}
+          <div className="ud-product-description">
+            <p>{expanded ? product.description : shortDescription}</p>
+            {hasLongDescription && <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? t("Ver menos", "Show less") : t("Ver más", "Show more")}</button>}
+          </div>
+          <h2 className="ud-product-section-label">{t("Configuración", "Specifications")}</h2>
+          <dl className="ud-product-spec-grid">{(configure.length ? configure : [{ label: t("Producto", "Product"), value: product.name }]).map((entry, index) =>
+            <div className="ud-product-spec" key={entry.label + index}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>)}
+          </dl>
           <h2 className="ud-product-section-label">{t("Condición y disponibilidad", "Condition and availability")}</h2>
           <div className="ud-product-condition">
             <div className="ud-product-condition-row"><strong>{conditionLabel}</strong><span className={product.stock > 0 ? "ud-status-badge" : "ud-status-badge is-sold"}>{stockLabel}</span></div>
@@ -357,24 +383,16 @@ export default function ProductDetail({ product, preview }: { product: Shareable
           <div className="ud-product-sharing" aria-label={t("Compartir este producto", "Share this product")}>
             <p className="ud-product-share-title">{t("Compartir este artículo", "Share this item")}</p>
             <div className="ud-product-share-actions">
-              <button type="button" onClick={nativeShare}>{t("Compartir producto", "Share product")}</button>
-              <button type="button" onClick={openWhatsAppShare}>WhatsApp</button>
-              <button type="button" onClick={copyLink}>{copied ? t("✓ Enlace copiado", "✓ Link copied") : t("Copiar enlace", "Copy link")}</button>
+              <button type="button" onClick={nativeShare} title={t("Compartir producto", "Share product")}><DetailIcon name="share"/><span>{t("Compartir", "Share")}</span></button>
+              <button type="button" onClick={openWhatsAppShare} title={t("Compartir por WhatsApp", "Share via WhatsApp")}><DetailIcon name="chat"/><span>WhatsApp</span></button>
+              <button type="button" onClick={copyLink} title={t("Copiar enlace", "Copy link")}><DetailIcon name={copied?"check":"link"}/><span aria-live="polite">{copied?t("Copiado", "Copied"):t("Copiar enlace", "Copy link")}</span></button>
             </div>
           </div>
-          <div className="ud-product-actions">
-            <a className="ud-product-trade" href={tradeLink} target="_blank" rel="noopener noreferrer">{t("Intercambiar", "Trade in")}</a>
-            <a className="ud-product-question" href={contactLink} target="_blank" rel="noopener noreferrer">{t("Preguntar", "Ask a question")}</a>
-            <button className="ud-product-cart" type="button" onClick={addToCart} disabled={product.stock <= 0 || (product.hasVariants && !product.variantId)} title={cartActionName} aria-label={cartActionName}>
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L20 8H6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><circle cx="10" cy="20" r="1.2" fill="currentColor"/><circle cx="18" cy="20" r="1.2" fill="currentColor"/></svg>
-            </button>
-          </div>
-          {preview && <a className="ud-product-visit-link" href={navHref("udsVisit")}>
-            <span aria-hidden="true">⌖</span>
-            {t("¿Prefieres conocer el equipo en persona?", "Prefer to see it in person?")} <strong>{t("Cómo llegar a la tienda", "Get directions")}</strong>
-          </a>}
-          {cartMessage && <p className="ud-product-feedback" role="status">{cartMessage}</p>}
-          {added && <a className="ud-product-to-cart" href={catalogHref}>{t("Seguir explorando productos", "Keep shopping")}</a>}
+          <a className="ud-product-visit-link" href={navHref("udsVisit")}>
+            <span className="ud-product-visit-icon"><DetailIcon name="pin"/></span>
+            <span className="ud-product-visit-copy">{t("¿Prefieres conocer el equipo en persona?", "Prefer to see it in person?")}<strong>{t("Cómo llegar a la tienda", "Get directions")}</strong></span>
+            <DetailIcon name="arrow"/>
+          </a>
         </section>
       </article>
 
