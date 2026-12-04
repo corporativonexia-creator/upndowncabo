@@ -216,7 +216,7 @@ export default function StorefrontParity({ previewMode = false }: { previewMode?
     let repairCatalogScript: HTMLScriptElement | null = null;
     let previewLocationScript: HTMLScriptElement | null = null;
     const script = document.createElement("script");
-    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-active-filter-chips-v15-20261202" : "/updown-parity-runtime.js?v=public-active-filter-chips-v15-20261202"; script.async = false; script.dataset.updownParity = "true";
+    script.src = previewMode ? "/updown-parity-runtime.js?v=preview-category-labels-v16-20261204" : "/updown-parity-runtime.js?v=public-category-labels-v16-20261204"; script.async = false; script.dataset.updownParity = "true";
     script.onload = () => {
       window.__UPDOWN_PARITY_BOOTED__ = true;
       if (root) { repairStoreText(root); if (deviceMode === "desktop") restoreDesktopCart(root); }
