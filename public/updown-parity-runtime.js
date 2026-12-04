@@ -2603,9 +2603,13 @@
   const CATEGORY_EN={
     "driver":"Drivers","drivers":"Drivers","hierro":"Irons","hierros":"Irons","iron":"Irons","irons":"Irons","madera":"Fairway Woods","maderas":"Fairway Woods","wood":"Fairway Woods","woods":"Fairway Woods","hibrido":"Hybrids","hibridos":"Hybrids","hybrid":"Hybrids","hybrids":"Hybrids","wedge":"Wedges","wedges":"Wedges","putter":"Putters","putters":"Putters","pelota":"Golf Balls","pelotas":"Golf Balls","golf balls":"Golf Balls","bola":"Golf Balls","bolas":"Golf Balls","guante":"Gloves","guantes":"Gloves","glove":"Gloves","gloves":"Gloves","bolsa":"Golf Bags","bolsas":"Golf Bags","bag":"Golf Bags","bags":"Golf Bags","accesorio":"Accessories","accesorios":"Accessories","accessories":"Accessories","ropa":"Apparel","apparel":"Apparel","calzado":"Golf Shoes","zapatos":"Golf Shoes","shoes":"Golf Shoes","tees":"Tees","tee":"Tees","carrito":"Golf Carts","carritos":"Golf Carts","golf carts":"Golf Carts","equipos completos":"Complete Sets","complete sets":"Complete Sets"
   };
-  // Golf category names are shared terminology in both storefront languages.
+  // The five approved category labels are authoritative in both languages.
+  const CANONICAL_CATEGORY_LABELS=[["Maderas","Fairway Woods",["madera","maderas","wood","woods","fairway woods"]],["Híbridos","Hybrids",["hibrido","hibridos","hybrid","hybrids"]],["Pelotas","Golf Balls",["pelota","pelotas","golf balls","bola","bolas"]],["Ropa","Apparel",["ropa","apparel"]],["Accesorios","Accessories",["accesorio","accesorios","accessories"]]];
   function categoryLabel(category){
     if(!category)return "Golf";
+    const keys=[category.slug,category.name].filter(Boolean).map(v=>String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/[-_]+/g," "));
+    const canonical=CANONICAL_CATEGORY_LABELS.find(([, ,aliases])=>keys.some(key=>aliases.includes(key)));
+    if(canonical)return currentLanguage==="en"?canonical[1]:canonical[0];
     if(PREVIEW_CATEGORY_GROUPS?.length && category.name_en)return currentLanguage==="en"?category.name_en:category.name;
     const candidates=[category.slug,category.name].filter(Boolean).map(v=>normalizeSpecKey(v));
     if(candidates.includes("electronicos"))return currentLanguage==="en"?"Electronics":"Electrónicos";
@@ -2618,6 +2622,11 @@
     (window.__UPDOWN_TEXTS__||[]).forEach(row=>{
       [row.source_text,row.es,row.en].forEach(source=>{if(source)map[source]=row[lang]||row.es;});
     });
+    // The remote copy dictionary may contain legacy English-only ES entries.
+    // Never let those rows override the approved bilingual category names.
+    for(const [es,en] of CANONICAL_CATEGORY_LABELS){
+      map[es]=map[en]=lang==="en"?en:es;
+    }
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
     const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     const managed="script,style,[translate='no'],.uds-managed-course,.uds-managed-journal-card,.uds-managed-teacher,[data-managed-service],#udsModalTitle,#udsModalDescription,#udsPlayerFit,.uds-card h3,.uds-card .uds-description";
