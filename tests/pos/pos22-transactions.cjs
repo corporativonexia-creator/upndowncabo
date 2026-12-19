@@ -32,9 +32,10 @@ async function fixtureProduct({price=100,stock=10,isService=false}={}){
  return id;
 }
 const items=(id,extra={})=>[{product_id:id,quantity:1,...extra}];
-async function sell(list,total,{mode='none',value=0,discount=0,payments=null,approval=null}={}){
+async function sell(list,total,{mode='none',value=0,discount=0,payments=null,approval=null,note='QA descuento manual'}={}){
  const content=structuredClone(list);
  if(mode!=='none'){content[0].global_promotion_mode=mode;content[0].global_promotion_value=value;}
+ if(!approval && note!==null && (mode!=='none'||content.some(i=>i.promotion_mode&&i.promotion_mode!=='none')))content[0].discount_note=note;
  const tender=payments??[{method:'cash',amount:total,metadata:{pos_request_id:randomUUID()}}];
  return (await one('select public.pos_create_sale_v22($1,$2::jsonb,$3::jsonb,$4,NULL,$5) result',[token,JSON.stringify(content),JSON.stringify(tender),discount,approval])).result;
 }
@@ -120,6 +121,7 @@ before(async()=>{
  await migrate('20261119214913_pos22_allow_service_with_synthetic_variants');
  await migrate('20261123005458_pos_consignment_lifecycle');
  await sql(fs.readFileSync('supabase/migrations/20261126231902_pos_multiservicio.sql','utf8'));
+ await migrate('20261219024500_pos_unrestricted_discounts');
  adminEmployee=randomUUID();cashierEmployee=randomUUID();terminal=randomUUID();shift=randomUUID();category=randomUUID();
  await sql('insert into categories(id,name,is_active) values($1,$2,true)',[category,'QA categoría']);
  await sql('insert into pos_employees(id,auth_user_id,employee_number,full_name,role,status) values($1,$2,$3,$4,$5,$6),($7,$8,$9,$10,$11,$12)',
@@ -297,18 +299,25 @@ test('higher SKU campaign takes precedence over category campaign and respects d
  assert.equal(line.product_snapshot.automatic_promotion_title,'QA SKU PRIORITY');
  await sql("update pos22_promotions set enabled=false where title like 'QA % PRIORITY' or title='QA EXPIRED'");
 });
-test('cashier manual discount needs valid administrative approval',async()=>{
+test('cashier can apply a high manual discount with a note and no administrative approval',async()=>{
  const id=await fixtureProduct({price:100});
  await sql("update pos_shifts set employee_id=$1 where id=$2",[cashierEmployee,shift]);await auth(cashierUser);
- const data=items(id,{promotion_mode:'percent',promotion_value:20});
- await assert.rejects(sell(data,80),/PROMOTION_ADMIN_APPROVAL_REQUIRED/);
- await auth(user);
- const approval=(await one('select public.pos22_issue_promotion_approval($1,$2::jsonb,$3) token',[cashierEmployee,JSON.stringify(data),'QA approved exception'])).token;
- await auth(cashierUser);
- const result=await sell(data,80,{approval});
- assert.equal(money(result.total),80);
- assert.equal((await one('select consumed_sale_id from pos21_promotion_approvals where token=$1',[approval])).consumed_sale_id,result.sale_id);
- await auth(user);await sql("update pos_shifts set employee_id=$1 where id=$2",[adminEmployee,shift]);
+ try{
+   const data=items(id,{promotion_mode:'percent',promotion_value:95});
+   await assert.rejects(sell(data,5,{note:null}),/DISCOUNT_NOTE_REQUIRED/);
+   await assert.rejects(sell(data,5,{note:'  '}),/DISCOUNT_NOTE_REQUIRED/);
+   const result=await sell(data,5,{note:'Liquidación especial'});
+   assert.equal(money(result.total),5);
+   const sale=await one('select employee_id,notes,metadata from pos_sales where id=$1',[result.sale_id]);
+   assert.equal(sale.employee_id,cashierEmployee);
+   assert.equal(sale.metadata.discount_note,'Liquidación especial');
+   assert.equal(sale.metadata.promotion_approved_by,null);
+   assert.match(sale.notes,/Liquidación especial/);
+   const global=await sell(items(id),1,{mode:'final',value:1,discount:99,note:'Precio acordado'});
+   assert.equal(money(global.total),1);
+ }finally{
+   await auth(user);await sql("update pos_shifts set employee_id=$1 where id=$2",[adminEmployee,shift]);
+ }
 });
 
 test('POS Taller: cashier can receive without a shift, repeat safely, and never move stock or sales',async()=>{
