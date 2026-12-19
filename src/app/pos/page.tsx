@@ -228,9 +228,6 @@ function bestPromotion(product:Product, promotions:ScheduledPromotion[]) {
   return winner ? {id:winner.id,title:winner.title,percent:Number(winner.discount_percent)} : undefined;
 }
 const paymentMethods = ["cash", "card_terminal", "transfer", "other"] as const;
-function allowedDiscountFraction(role?: string | null) {
-  return role === "pos_admin" ? 0.25 : role === "supervisor" ? 0.10 : 0;
-}
 
 function parseMoneyText(value: string) {
   const normalized = String(value || "").replace(/[^0-9.-]/g, "");
@@ -369,6 +366,8 @@ function CurrencyInput({
 function readableError(error: unknown) {
   const text = error instanceof Error ? error.message :
     error && typeof error === "object" && "message" in error ? String(error.message) : "";
+  if (text.includes("DISCOUNT_NOTE_REQUIRED"))
+    return "Escribe una nota con el motivo del descuento.";
   if (text.includes("CONSIGNMENT_DISCOUNT_OR_PRICE_NOT_ALLOWED"))
     return "La consignación debe cobrarse sin descuentos ni promociones. Retira el descuento o pide al administrador revisar el precio pactado.";
   if (text.includes("CONSIGNMENT_NOT_AVAILABLE"))
@@ -455,11 +454,7 @@ export default function PosPage() {
   const [mixedReferences,setMixedReferences] = useState<Record<ShiftPayment["method"],string>>({
     cash:"",card_terminal:"",transfer:"",other:""
   });
-  const [promoApproval,setPromoApproval] = useState<{token:string;itemsFingerprint:string}|null>(null);
-  const [approvalEmail,setApprovalEmail] = useState("");
-  const [approvalPassword,setApprovalPassword] = useState("");
-  const [approvalReason,setApprovalReason] = useState("");
-  const [approvalBusy,setApprovalBusy] = useState(false);
+  const [discountNote,setDiscountNote] = useState("");
   const [shiftSales, setShiftSales] = useState<ShiftSale[]>([]);
   const [salesLoading, setSalesLoading] = useState(false);
 
@@ -613,7 +608,6 @@ export default function PosPage() {
         if(cart.some(item=>item.product.id===product.id))throw Error("Un servicio del folio ya está en el carrito. Quítalo antes de cargar la orden.");
         return {product,quantity:1,servicePrice:group.cents===null?"":String(group.cents/100)};
       });
-      setPromoApproval(null);
       setCart(current=>[...current,...items]);
       setActiveReception(reception);
       setReceptionQuery("");
@@ -766,7 +760,6 @@ export default function PosPage() {
       setMessage("La recepción vinculada solo admite una unidad de su servicio.");
       return;
     }
-    setPromoApproval(null);
     if (product.currency === "USD") {
       setMessage("Este artículo está registrado en USD. El POS cobra en MXN; configura un precio en pesos antes de venderlo para evitar un cobro incorrecto.");
       return;
@@ -795,7 +788,6 @@ export default function PosPage() {
       else setMessage("La recepción se cobra como una sola unidad.");
       return;
     }
-    setPromoApproval(null);
     setCart((current) =>
       current
         .map((item) => {
@@ -813,57 +805,16 @@ export default function PosPage() {
   function removeFromCart(productId: string) {
     const linked=receptionHasProduct(productId);
     if(linked)setActiveReception(null);
-    setPromoApproval(null);
     setCart(current=>current.filter(item=>item.product.id!==productId&&(!linked||!receptionHasProduct(item.product.id))));
     if(linked)setMessage("Recepción retirada completa del carrito; no se realizó ningún cobro.");
   }
 
   function setItemPromotion(productId:string,mode:PromotionMode|"none",value?:string) {
-    setPromoApproval(null);
     setCart(current=>current.map(item=>item.product.id===productId
       ? {...item,promotion:mode==="none" ? undefined : {mode,value:value??(
           mode==="percent"?"10":mode==="amount"?"100":String(roundMoney(cartUnitPrice(item)*0.9))
         )}}
       : item));
-  }
-
-  async function approvePromotion(){
-    if(!access?.employee_id||!approvalEmail.trim()||!approvalPassword||approvalReason.trim().length<6){
-      setMessage("Ingresa correo, contraseña administrativa y motivo de al menos 6 caracteres.");
-      return;
-    }
-    const global=globalPromotionEnabled?{mode:globalPromotionMode,value:globalPromotionValue}:undefined;
-    const items=pos21Items(cart,global);
-    setApprovalBusy(true);
-    try{
-      // Isolated authentication: do not replace the cashier's POS session.
-      const adminClient=createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,
-           storageKey:"updown-pos21-one-time-approval"}}
-      );
-      const {error:signError}=await adminClient.auth.signInWithPassword({
-        email:approvalEmail.trim(),password:approvalPassword
-      });
-      if(signError)throw signError;
-      try{
-        const {data,error}=await adminClient.rpc("pos22_issue_promotion_approval",{
-          p_cashier_employee_id:access.employee_id,p_items:items,p_reason:approvalReason.trim()
-        });
-        if(error)throw error;
-        setPromoApproval({token:String(data),itemsFingerprint:JSON.stringify(items)});
-        setMessage("Promoción excepcional autorizada. La autorización es válida para este carrito durante 10 minutos.");
-      }finally{
-        await adminClient.auth.signOut();
-      }
-    }catch(error){
-      setPromoApproval(null);
-      setMessage("AUTORIZACION_RECHAZADA: "+readableError(error));
-    }finally{
-      setApprovalPassword("");
-      setApprovalBusy(false);
-    }
   }
 
   async function checkoutSale() {
@@ -891,12 +842,11 @@ export default function PosPage() {
     const manualSaved=roundMoney(cart.reduce((sum,item)=>
       sum+(cartUnitPrice(item)-manuallyDiscountedUnitPrice(item))*item.quantity,0));
     const humanDiscount=roundMoney(manualSaved+generalAmount);
-    const allowed=roundMoney(original*allowedDiscountFraction(access.employee_role));
-    const items=pos21Items(cart,global);
-    const fingerprintItems=JSON.stringify(items);
-    if(humanDiscount>allowed && (!promoApproval||promoApproval.itemsFingerprint!==fingerprintItems)){
-      setMessage("El descuento manual/general supera el límite del empleado. Solicita autorización.");return;
+    if(humanDiscount>0 && !discountNote.trim()){
+      setMessage("Escribe una nota con el motivo del descuento.");return;
     }
+    const items=pos21Items(cart,global);
+    if(humanDiscount>0) Object.assign(items[0],{discount_note:discountNote.trim()});
     const payments:ShiftPayment[] = mixedPayment
       ? paymentMethods.filter(m=>parseMoneyText(mixedAmounts[m])>0)
           .map(m=>({method:m,amount:roundMoney(parseMoneyText(mixedAmounts[m])),
@@ -911,7 +861,6 @@ export default function PosPage() {
     if(numeric(cashApplied)>0 && parseMoneyText(cashReceived)<numeric(cashApplied)){
       setMessage("Efectivo recibido insuficiente para cubrir la parte en efectivo.");return;
     }
-    const approvalToken=humanDiscount>allowed?promoApproval?.token:null;
     const paymentNote=payments.length>1
       ?"Pago mixto: "+payments.map(p=>paymentLabel(p.method)+" "+money(numeric(p.amount))).join("; ")
       :null;
@@ -923,7 +872,7 @@ export default function PosPage() {
 
     let confirmedSale: SavedCheckoutFeedback | null = null;
     try {
-      const fingerprint = JSON.stringify([access.open_shift_id, activeReception?.id || null, items, payments, approvalToken]);
+      const fingerprint = JSON.stringify([access.open_shift_id, activeReception?.id || null, items, payments]);
       if (checkoutRequest.current?.fingerprint !== fingerprint) {
         checkoutRequest.current = { fingerprint, id: crypto.randomUUID() };
       }
@@ -937,7 +886,7 @@ export default function PosPage() {
         })),
         p_discount_amount: generalAmount,
         p_notes: paymentNote,
-        p_promo_approval_token:approvalToken
+        p_promo_approval_token:null
       });
 
       if (error) throw error;
@@ -969,12 +918,12 @@ export default function PosPage() {
       checkoutRequest.current = null;
       setActiveReception(null);
       setCart([]);
+      setDiscountNote("");
       setGlobalPromotionEnabled(false);
       setGlobalPromotionMode("percent");
       setGlobalPromotionValue("");
       setCashReceived("");
       setPaymentReference("");
-      setPromoApproval(null);
       setMixedPayment(false);
       setMixedAmounts({cash:"",card_terminal:"",transfer:"",other:""});
       setMixedReferences({cash:"",card_terminal:"",transfer:"",other:""});
@@ -1432,6 +1381,7 @@ export default function PosPage() {
     setAccess(null);
     setActiveReception(null);
     setCart([]);
+    setDiscountNote("");
     setShiftSales([]);
     setCashMovements([]);
     setCashIn(0);
@@ -1607,6 +1557,7 @@ export default function PosPage() {
     if (!access?.open_shift_id) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Revoke the cart when its server shift closes.
       setCart([]);
+      setDiscountNote("");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear linked reception for closed shifts.
       setActiveReception(null);
       setShiftSales([]);
@@ -1750,6 +1701,7 @@ export default function PosPage() {
 
       setActiveReception(null);
       setCart([]);
+      setDiscountNote("");
       setShiftSales([]);
       await loadAccess(deviceToken);
 
@@ -1792,11 +1744,7 @@ export default function PosPage() {
   const generalDiscount=globalDiscountAmount(cartOriginalSubtotal,globalPromotionEnabled,globalPromotionMode,globalPromotionValue,itemDiscountedSubtotal);
   const cartSubtotal=roundMoney(itemDiscountedSubtotal-generalDiscount);
   const cartTotalDiscount=roundMoney(cartOriginalSubtotal-cartSubtotal);
-  const maxAllowedDiscount=roundMoney(cartOriginalSubtotal*allowedDiscountFraction(access?.employee_role));
-  const needsPromoApproval=roundMoney(manualDiscountTotal+generalDiscount)>maxAllowedDiscount;
-  const approvalValid=!!promoApproval&&promoApproval.itemsFingerprint===JSON.stringify(
-    pos21Items(cart,globalPromotionEnabled?{mode:globalPromotionMode,value:globalPromotionValue}:undefined)
-  );
+  const needsDiscountNote=roundMoney(manualDiscountTotal+generalDiscount)>0;
   const mixedAllocated = roundMoney(paymentMethods.reduce(
     (sum,m)=>sum+(parseMoneyText(mixedAmounts[m])||0),0
   ));
@@ -2264,7 +2212,6 @@ export default function PosPage() {
                                   value={item.servicePrice??""}
                                   readOnly={!!activeReception?.order_lines?.length&&receptionHasProduct(item.product.id)}
                                   onChange={event=>{
-                                    setPromoApproval(null);
                                     setCart(current=>current.map(row=>row.product.id===item.product.id
                                       ? {...row,servicePrice:event.target.value}:row));
                                   }}
@@ -2361,7 +2308,7 @@ export default function PosPage() {
                       <label style={{display:"flex",gap:10,alignItems:"center",marginBottom:10,fontWeight:800,fontSize:13}}>
                         <input type="checkbox" checked={globalPromotionEnabled} style={{width:19,height:19}}
                           onChange={e=>{
-                            setPromoApproval(null);setGlobalPromotionEnabled(e.target.checked);
+                            setGlobalPromotionEnabled(e.target.checked);
                             if(!e.target.checked)setGlobalPromotionValue("");
                           }}/>
                         Descuento GENERAL para toda la cuenta
@@ -2371,14 +2318,14 @@ export default function PosPage() {
                           borderRadius:12,display:"grid",gap:8,marginBottom:12}}>
                           <label style={{fontSize:12,fontWeight:800}}>Tipo de promoción general</label>
                           <select aria-label="Tipo de descuento general" value={globalPromotionMode}
-                            onChange={e=>{setPromoApproval(null);setGlobalPromotionMode(e.target.value as PromotionMode);}}>
+                            onChange={e=>{setGlobalPromotionMode(e.target.value as PromotionMode);}}>
                             <option value="percent">% Descuento general</option>
                             <option value="amount">$ Descuento general</option>
                             <option value="final">$ Precio final de la cuenta</option>
                           </select>
                           <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Escribe el descuento"
                             aria-label="Valor de descuento general" value={globalPromotionValue}
-                            onChange={e=>{setPromoApproval(null);setGlobalPromotionValue(e.target.value);}}/>
+                            onChange={e=>{setGlobalPromotionValue(e.target.value);}}/>
                           <small>{globalPromotionMode==="final" ? "El total a cobrar será exactamente el importe indicado, después de los descuentos por artículo." : "El descuento general se acumula con las promociones por artículo y se calcula sobre el total original de "+money(cartOriginalSubtotal)+"."}</small>
                           <strong style={{color:"#175a37"}}>
                             Ahorro general: {Number.isFinite(generalDiscount)?money(generalDiscount):"Revisa el valor"}
@@ -2409,30 +2356,12 @@ export default function PosPage() {
                           </div>
                         </div>
                       )}
-                      {needsPromoApproval && (
-                        <div style={{border:"1px solid #d6ab65",borderRadius:12,padding:14,display:"grid",gap:8,background:"#fff9ed",marginBottom:12}}>
-                          <strong style={{color:"#633d16"}}>Autorización administrativa requerida</strong>
-                          <small>Esta promoción supera el límite del empleado ({money(maxAllowedDiscount)}).
-                            El administrador POS debe aprobarla con su cuenta y un motivo.</small>
-                          {approvalValid ? (
-                            <strong style={{color:"#217347"}}>Autorización registrada para este carrito.</strong>
-                          ) : (
-                            <>
-                              <input type="email" aria-label="Correo del administrador POS"
-                                value={approvalEmail} placeholder="Correo del administrador POS"
-                                onChange={e=>setApprovalEmail(e.target.value)}/>
-                              <input type="password" aria-label="Contraseña de autorización" autoComplete="off"
-                                value={approvalPassword} placeholder="Contraseña del administrador"
-                                onChange={e=>setApprovalPassword(e.target.value)}/>
-                              <input aria-label="Motivo de autorización" value={approvalReason}
-                                placeholder="Motivo de la promoción extraordinaria"
-                                onChange={e=>setApprovalReason(e.target.value)}/>
-                              <button className="pos-btn" type="button"
-                                disabled={approvalBusy||busy} onClick={approvePromotion}>
-                                {approvalBusy?"Verificando…":"Solicitar autorización"}
-                              </button>
-                            </>
-                          )}
+                      {needsDiscountNote && (
+                        <div className="pos-field" style={{marginBottom:12}}>
+                          <label htmlFor="pos-discount-note">Nota del descuento (obligatoria)</label>
+                          <textarea id="pos-discount-note" rows={2} value={discountNote}
+                            placeholder="Escribe el motivo del descuento"
+                            onChange={e=>setDiscountNote(e.target.value)}/>
                         </div>
                       )}
                       <label style={{display:"flex",alignItems:"center",gap:10,padding:"8px 0",fontSize:13,fontWeight:700}}>
@@ -2551,7 +2480,7 @@ export default function PosPage() {
                           cart.length === 0 ||
                           !Number.isFinite(cartSubtotal) ||
                           cartSubtotal <= 0 ||
-                          (needsPromoApproval && !approvalValid) ||
+                          (needsDiscountNote && !discountNote.trim()) ||
                           invalidMixedPayment ||
                           (!mixedPayment && paymentMethod === "cash" &&
                             cashReceivedAmount < cartSubtotal)
